@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
+import { WifiOff } from 'lucide-react'
 
-// Menampilkan banner ketika perangkat sedang offline
 export default function OfflineBanner() {
   const [online, setOnline] = useState(navigator.onLine)
 
@@ -16,5 +16,10 @@ export default function OfflineBanner() {
   }, [])
 
   if (online) return null
-  return <div className="offline-banner">Kamu sedang offline. Data yang tampil berasal dari cache.</div>
+  return (
+    <div className="offline-banner" role="status">
+      <WifiOff size={14} />
+      Kamu sedang offline. Data yang tampil bisa jadi bukan yang terbaru.
+    </div>
+  )
 }

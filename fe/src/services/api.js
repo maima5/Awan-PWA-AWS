@@ -1,17 +1,32 @@
 import axios from 'axios'
 
-// Semua request ke backend lewat instance ini.
-// URL backend diambil dari file .env (VITE_API_URL)
+// Satu-satunya pintu ke backend. Jangan fetch dengan URL hardcode.
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000',
+  baseURL: import.meta.env.VITE_API_URL || '',
   timeout: 10000
 })
 
-// Kalau nanti pakai Cognito, token login otomatis dikirim di setiap request
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
+// Ubah error axios jadi pesan yang menjelaskan penyebabnya.
+export function getErrorMessage(err, fallback = 'Permintaan gagal.') {
+  const res = err.response
+  if (!res) {
+    return 'Tidak ada respons dari server. Pastikan backend menyala dan CORS mengizinkan metode ini (DELETE/PUT).'
+  }
+  const msg = res.data?.message || res.data?.error
+  if (msg) return msg
+  const route = `${String(err.config?.method || '').toUpperCase()} ${err.config?.url || ''}`.trim()
+  if (res.status === 404 || res.status === 405) {
+    return `Backend belum punya route ini (${route}, kode ${res.status}).`
+  }
+  return `${fallback} (kode ${res.status})`
+}
+
+// Terima array polos, { data: [...] }, atau { items: [...] }
+export const toList = (body) => {
+  const v = body?.data ?? body
+  if (Array.isArray(v)) return v
+  if (Array.isArray(v?.items)) return v.items
+  return []
+}
 
 export default api
