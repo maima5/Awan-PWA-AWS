@@ -2,19 +2,21 @@ import api, { unwrap } from './api.js'
 
 // Daftar barang (+ category_name, is_low_stock).
 // params: { search, category_id, page, per_page } — yang kosong tidak dikirim.
-export const getProducts = ({ search, categoryId, page = 1, perPage } = {}) =>
+// lowStock = true -> hanya barang stok menipis (?low_stock=true)
+export const getProducts = ({ search, categoryId, lowStock, page = 1, perPage } = {}) =>
   api
     .get('/api/products', {
       params: {
         page,
         ...(perPage ? { per_page: perPage } : {}),
         ...(search ? { search } : {}),
-        ...(categoryId ? { category_id: categoryId } : {})
+        ...(categoryId ? { category_id: categoryId } : {}),
+        ...(lowStock ? { low_stock: true } : {})
       }
     })
     .then(unwrap)
 
-// body: { name, category_id, unit, price, stock, min_stock }
+// body: { name, category_id, unit, price, min_stock }. Barang baru selalu stok 0 (stock diabaikan backend).
 export const createProduct = (body) => api.post('/api/products', body).then(unwrap)
 
 // body sama seperti create, tanpa stock (stok hanya berubah lewat barang masuk/keluar)

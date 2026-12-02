@@ -3,7 +3,7 @@ const { db } = require('../data/store')
 const { ACTIVE_SUPPLIER_DAYS } = require('../config')
 const { ok } = require('../utils/response')
 const { addDays, today } = require('../utils/date')
-const { newestFirst, sum, isLowStock, productView, displayStatus, debtCustomerName } = require('../services/views')
+const { newestFirst, sum, isLowStock, productView, displayStatus, debtCustomerName, itemsSummary } = require('../services/views')
 
 exports.summary = (req, res) => {
   const now = today() // satu tanggal untuk seluruh request
@@ -33,6 +33,8 @@ exports.summary = (req, res) => {
         customer_name: debtCustomerName(d),
         date: d.date,
         amount: d.amount,
+        item_count: d.items.length,
+        items_summary: itemsSummary(d.items),
         display_status: displayStatus(d, now)
       })),
     low_stock_count: lowStock.length,

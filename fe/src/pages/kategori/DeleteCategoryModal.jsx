@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import Modal from '../../components/Modal.jsx'
+import { Trash2, X, Check } from 'lucide-react'
+import { Button, Modal, ModalActions } from '../../components/ui/index.js'
 import { deleteCategory, getErrorMessage } from '../../services/categoryService.js'
 
 // Kategori yang masih punya barang tidak bisa dihapus (backend juga menolak dengan 409).
@@ -24,30 +25,28 @@ export default function DeleteCategoryModal({ category, onClose, onDeleted }) {
 
   if (used) {
     return (
-      <Modal title="Kategori belum bisa dihapus" onClose={onClose} width={400}>
-        <p className="confirm-text">
+      <Modal title="Kategori belum bisa dihapus" onClose={onClose} size="sm">
+        <p className="modal-text">
           <strong>{category.name}</strong> masih berisi {category.product_count} barang.
           Pindahkan atau hapus barangnya dulu, lalu coba lagi.
         </p>
-        <div className="form-actions">
-          <button className="btn" onClick={onClose}>Mengerti</button>
-        </div>
+        <ModalActions>
+          <Button icon={Check} onClick={onClose}>Mengerti</Button>
+        </ModalActions>
       </Modal>
     )
   }
 
   return (
-    <Modal title="Hapus kategori?" onClose={onClose} width={400}>
-      <p className="confirm-text">
+    <Modal title="Hapus kategori?" onClose={onClose} size="sm">
+      <p className="modal-text">
         Kategori <strong>{category.name}</strong> akan dihapus. Tindakan ini tidak bisa dibatalkan.
       </p>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      <div className="form-actions">
-        <button className="btn" onClick={onClose}>Batal</button>
-        <button className="btn btn-danger" onClick={confirm} disabled={busy}>
-          {busy ? 'Menghapus…' : 'Hapus'}
-        </button>
-      </div>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <ModalActions>
+        <Button icon={X} onClick={onClose}>Batal</Button>
+        <Button variant="danger" icon={Trash2} onClick={confirm} disabled={busy}>{busy ? 'Menghapus…' : 'Hapus'}</Button>
+      </ModalActions>
     </Modal>
   )
 }

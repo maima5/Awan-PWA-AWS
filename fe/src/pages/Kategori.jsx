@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LayoutGrid, Plus, Pencil, Trash2 } from 'lucide-react'
-import { Topbar } from '../components/Navbar.jsx'
+import AppLayout from '../components/AppLayout.jsx'
+import { Badge, Button, Card, PageHeader, Table, TableState, Toast, useToast, rowNo, ICON_SM } from '../components/ui/index.js'
 import CategoryFormModal from './kategori/CategoryFormModal.jsx'
 import DeleteCategoryModal from './kategori/DeleteCategoryModal.jsx'
 import { getAllCategories, getErrorMessage } from '../services/categoryService.js'
-import './Kategori.css'
 
 export default function Kategori() {
   const [categories, setCategories] = useState([])
@@ -13,7 +13,7 @@ export default function Kategori() {
 
   // modal: null | { type: 'form' | 'delete', category }
   const [modal, setModal] = useState(null)
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -30,77 +30,42 @@ export default function Kategori() {
 
   useEffect(() => { load() }, [load])
 
-  useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(''), 3000)
-    return () => clearTimeout(t)
-  }, [toast])
-
-  const afterChange = (msg) => { setModal(null); setToast(msg); load() }
+  const afterChange = (msg) => { setModal(null); showToast(msg); load() }
 
   return (
-    <>
-      <Topbar title="Kategori" />
-      <div className="content">
-        <div className="page-head">
-          <h2>Daftar Kategori</h2>
-          <button className="btn btn-primary" onClick={() => setModal({ type: 'form', category: null })}>
-            <Plus size={13} /> Tambah Kategori
-          </button>
-        </div>
+    <AppLayout title="Kategori">
+      <PageHeader
+        title="Daftar Kategori"
+        actions={<Button variant="primary" icon={Plus} onClick={() => setModal({ type: 'form', category: null })}>Tambah Kategori</Button>}
+      />
 
-        <section className="card table-card">
-          <div className="kasbon-head">
-            <h3 className="head-with-icon">
-              <LayoutGrid size={13} className="ico orange" /> Kategori Barang
-            </h3>
-          </div>
-
-          {error ? (
-            <div className="empty" role="alert">
-              {error} <button className="link-btn" onClick={load}>Coba lagi</button>
-            </div>
-          ) : loading && categories.length === 0 ? (
-            <div className="empty">Memuat data…</div>
-          ) : categories.length === 0 ? (
-            <div className="empty">Belum ada kategori. Klik "Tambah Kategori" untuk memulai.</div>
-          ) : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr><th>No</th><th>Nama Kategori</th><th>Jumlah Barang</th><th>Aksi</th></tr>
-                </thead>
-                <tbody>
-                  {categories.map((c, i) => (
-                    <tr key={c.id}>
-                      <td className="muted">{String(i + 1).padStart(2, '0')}</td>
-                      <td>
-                        <div className="name-cell">
-                          <LayoutGrid size={12} className="ico orange" />
-                          <strong>{c.name}</strong>
-                        </div>
-                      </td>
-                      <td><span className="chip-count">{c.product_count} barang</span></td>
-                      <td>
-                        <div className="actions">
-                          <button className="btn-sm btn-edit" onClick={() => setModal({ type: 'form', category: c })} aria-label={`Ubah ${c.name}`}>
-                            <Pencil size={10} /> Edit
-                          </button>
-                          <button className="btn-sm btn-del" onClick={() => setModal({ type: 'delete', category: c })} aria-label={`Hapus ${c.name}`}>
-                            <Trash2 size={10} /> Hapus
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      <Card title="Kategori Barang" icon={LayoutGrid} clip>
+        {error && (
+          <p className="alert" role="alert">
+            {error} <Button variant="link" onClick={load}>Coba lagi</Button>
+          </p>
+        )}
+        <Table columns={['No', 'Nama Kategori', 'Jumlah Barang', 'Aksi']}>
+          {loading && categories.length === 0 && <TableState colSpan={4}>Memuat data…</TableState>}
+          {!loading && !error && categories.length === 0 && (
+            <TableState colSpan={4}>Belum ada kategori. Klik "Tambah Kategori" untuk memulai.</TableState>
           )}
-
-          <p className="table-note">Kategori baru akan memiliki jumlah barang 0 hingga barang ditambahkan.</p>
-        </section>
-      </div>
+          {categories.map((c, i) => (
+            <tr key={c.id}>
+              <td className="row-no">{rowNo(i + 1)}</td>
+              <td><span className="cell-name"><LayoutGrid size={ICON_SM} />{c.name}</span></td>
+              <td><Badge width="sm">{c.product_count} barang</Badge></td>
+              <td>
+                <div className="actions">
+                  <Button variant="edit" icon={Pencil} onClick={() => setModal({ type: 'form', category: c })} aria-label={`Edit ${c.name}`}>Edit</Button>
+                  <Button variant="delete" icon={Trash2} onClick={() => setModal({ type: 'delete', category: c })} aria-label={`Hapus ${c.name}`}>Hapus</Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </Table>
+        <p className="card-note">Kategori baru akan memiliki jumlah barang 0 hingga barang ditambahkan.</p>
+      </Card>
 
       {modal?.type === 'form' && (
         <CategoryFormModal
@@ -113,8 +78,7 @@ export default function Kategori() {
       {modal?.type === 'delete' && (
         <DeleteCategoryModal category={modal.category} onClose={() => setModal(null)} onDeleted={afterChange} />
       )}
-
-      {toast && <div className="toast" role="status">{toast}</div>}
-    </>
+      <Toast toast={toast} />
+    </AppLayout>
   )
 }

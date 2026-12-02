@@ -1,7 +1,7 @@
 // Fitur 5: Catat barang masuk (+ edit & hapus catatan barang masuk)
 const { db } = require('../data/store')
 const { ok, created } = require('../utils/response')
-const { badRequest, conflict } = require('../utils/httpError')
+const { HttpError, badRequest, conflict } = require('../utils/httpError')
 const {
   isBlank,
   nextId,
@@ -13,7 +13,8 @@ const {
   parsePagination,
   paginate
 } = require('../utils/validate')
-const { newestFirst, isLowStock, stockEntryView } = require('../services/views')
+const { newestFirst, isLowStock, stockEntryView, productView } = require('../services/views')
+const { validateProduct, buildProduct } = require('../services/productRules')
 
 exports.list = (req, res) => {
   const { page, perPage } = parsePagination(req.query)
@@ -22,17 +23,42 @@ exports.list = (req, res) => {
   ok(res, items, meta)
 }
 
+// new_product: { name, category_id, unit, price, min_stock } -> validasi seperti tambah barang.
+// Field error diberi awalan "new_product." supaya form bisa menandai isian yang salah.
+function validateNewProduct(value) {
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw badRequest('Data barang baru tidak valid', 'new_product')
+  }
+  try {
+    return validateProduct(value)
+  } catch (err) {
+    if (err instanceof HttpError && err.field) err.field = `new_product.${err.field}`
+    throw err
+  }
+}
+
+// POST /api/stock-entries
+// body: { product_id | new_product, supplier_id, quantity, buy_price, date? }
+// new_product menggantikan product_id: barang dibuat (stok 0) lalu stoknya langsung bertambah.
 exports.create = (req, res) => {
   const body = getBody(req)
+  const isNew = !isBlank(body.new_product)
 
-  // 1-3. Validasi semua input (belum ada data yang diubah)
-  const product = requireRef(db.products, body.product_id, 'product_id', 'Barang')
+  // 1-3. Validasi SEMUA input dulu (belum ada data yang diubah).
+  // Jika pemasok/jumlah/harga/tanggal salah, barang baru juga TIDAK dibuat.
+  const newProductData = isNew ? validateNewProduct(body.new_product) : null
+  const existing = isNew ? null : requireRef(db.products, body.product_id, 'product_id', 'Barang')
   const supplier = requireRef(db.suppliers, body.supplier_id, 'supplier_id', 'Pemasok')
   const quantity = requireInt(body.quantity, 1, 'quantity', 'Jumlah')
   const buy_price = requireInt(body.buy_price, 1, 'buy_price', 'Harga beli')
   const date = requireDate(body.date)
 
-  // 4-5. Ubah data sekaligus. Harga jual (product.price) TIDAK berubah.
+  // 4-5. Semua lolos: buat barang (jika baru, stok 0), buat entry, lalu stok += quantity.
+  // Harga jual (product.price) TIDAK berubah.
+  const product = existing || buildProduct(newProductData)
+  if (isNew) db.products.push(product)
+  const stockBefore = product.stock
+
   const entry = {
     id: nextId(db.stock_entries),
     product_id: product.id,
@@ -44,11 +70,14 @@ exports.create = (req, res) => {
   db.stock_entries.push(entry)
   product.stock += quantity
 
-  // 6. Response: entry + stok terbaru
+  // 6. Response: entry + stok sebelum & sesudah
   created(res, {
     ...stockEntryView(entry),
+    stock_before: stockBefore,
     current_stock: product.stock,
-    is_low_stock: isLowStock(product)
+    is_low_stock: isLowStock(product),
+    new_product_created: isNew,
+    product: productView(product)
   })
 }
 

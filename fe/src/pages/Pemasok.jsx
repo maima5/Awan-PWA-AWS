@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Truck, History, Plus, Pencil, Trash2 } from 'lucide-react'
 import AppLayout from '../components/AppLayout.jsx'
-import { IconTruck, IconHistory, IconPlus, IconEdit, IconTrash } from '../components/Icons.jsx'
+import { Button, Card, PageHeader, Pager, Table, TableState, Toast, useToast, rowNo, ICON_SM } from '../components/ui/index.js'
 import SupplierFormModal from './pemasok/SupplierFormModal.jsx'
 import DeleteSupplierModal from './pemasok/DeleteSupplierModal.jsx'
 import { getSuppliers, getApiError } from '../services/supplierService.js'
-import './Pemasok.css'
+
+const COLUMNS = ['No', 'Nama Pemasok', 'No. Telepon', 'Alamat', 'Aksi']
 
 export default function Pemasok() {
   const [suppliers, setSuppliers] = useState([])
@@ -13,7 +15,7 @@ export default function Pemasok() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
 
   // modal: null | { type: 'form' | 'delete', supplier }
   const [modal, setModal] = useState(null)
@@ -36,86 +38,57 @@ export default function Pemasok() {
 
   useEffect(() => { load() }, [load])
 
-  useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(''), 3000)
-    return () => clearTimeout(t)
-  }, [toast])
-
   const closeModal = () => setModal(null)
-  const afterChange = (msg) => { setToast(msg); setModal(null); load() }
+  const afterChange = (msg) => { showToast(msg); setModal(null); load() }
 
   const offset = (meta.page - 1) * meta.per_page
 
   return (
     <AppLayout title="Pemasok">
-      <div className="pm-head">
-        <h1>Daftar Pemasok</h1>
-        <button className="pm-btn primary" onClick={() => setModal({ type: 'form', supplier: null })}>
-          <IconPlus /> Tambah Pemasok
-        </button>
-      </div>
+      <PageHeader
+        title="Daftar Pemasok"
+        actions={<Button variant="primary" icon={Plus} onClick={() => setModal({ type: 'form', supplier: null })}>Tambah Pemasok</Button>}
+      />
 
-      <section className="pm-card">
-        <div className="pm-card-head">
-          <h3><IconTruck size={18} /> Pemasok Warung Kita</h3>
-          <Link className="pm-btn outline sm" to="/riwayat-pemasok">
-            <IconHistory size={14} /> Semua Riwayat
-          </Link>
-        </div>
-
-        {error && <p className="pm-alert" style={{ margin: 16 }}>{error}</p>}
-
-        <div className="pm-table-scroll">
-          <table className="pm-table">
-            <thead>
-              <tr><th>NO</th><th>NAMA PEMASOK</th><th>NO. TELEPON</th><th>ALAMAT</th><th>AKSI</th></tr>
-            </thead>
-            <tbody>
-              {loading && <tr><td colSpan={5} className="pm-empty">Memuat data...</td></tr>}
-              {!loading && !error && suppliers.length === 0 && (
-                <tr><td colSpan={5} className="pm-empty">Belum ada pemasok. Klik “Tambah Pemasok”.</td></tr>
-              )}
-              {!loading && suppliers.map((s, i) => (
-                <tr key={s.id}>
-                  <td>{String(offset + i + 1).padStart(2, '0')}</td>
-                  <td className="pm-name"><IconTruck size={15} /> <span>{s.name}</span></td>
-                  <td>{s.phone}</td>
-                  <td className="pm-muted">{s.address}</td>
-                  <td>
-                    <div className="pm-actions">
-                      <Link className="pm-btn outline xs" to={`/riwayat-pemasok?supplier_id=${s.id}`}>
-                        <IconHistory size={13} /> Lihat Riwayat
-                      </Link>
-                      <button className="pm-icon-btn edit" aria-label={`Edit ${s.name}`} onClick={() => setModal({ type: 'form', supplier: s })}>
-                        <IconEdit size={16} />
-                      </button>
-                      <button className="pm-icon-btn del" aria-label={`Hapus ${s.name}`} onClick={() => setModal({ type: 'delete', supplier: s })}>
-                        <IconTrash size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="pm-card-foot">
-          <span className="pm-muted">Menampilkan {suppliers.length} dari {meta.total} pemasok</span>
-          <div className="pm-pager">
-            <button disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
-            {Array.from({ length: meta.total_pages }, (_, i) => i + 1).map((n) => (
-              <button key={n} className={n === page ? 'on' : ''} onClick={() => setPage(n)}>{n}</button>
-            ))}
-            <button disabled={page >= meta.total_pages} onClick={() => setPage(page + 1)}>›</button>
-          </div>
-        </div>
-      </section>
+      <Card
+        title="Pemasok Warung Kita"
+        icon={Truck}
+        clip
+        actions={<Button as={Link} to="/riwayat-pemasok" icon={History}>Semua Riwayat</Button>}
+        footer={
+          <>
+            <span>Menampilkan {suppliers.length} dari {meta.total} pemasok</span>
+            <Pager page={page} totalPages={meta.total_pages} onChange={setPage} />
+          </>
+        }
+      >
+        {error && <p className="alert">{error}</p>}
+        <Table columns={COLUMNS}>
+          {loading && <TableState colSpan={5}>Memuat data...</TableState>}
+          {!loading && !error && suppliers.length === 0 && (
+            <TableState colSpan={5}>Belum ada pemasok. Klik “Tambah Pemasok”.</TableState>
+          )}
+          {!loading && suppliers.map((s, i) => (
+            <tr key={s.id}>
+              <td className="row-no">{rowNo(offset + i + 1)}</td>
+              <td><span className="cell-name"><Truck size={ICON_SM} />{s.name}</span></td>
+              <td className="nowrap">{s.phone}</td>
+              <td className="muted">{s.address}</td>
+              <td>
+                <div className="actions">
+                  <Button as={Link} variant="edit" icon={History} to={`/riwayat-pemasok?supplier_id=${s.id}`}>Riwayat</Button>
+                  <Button variant="edit" icon={Pencil} aria-label={`Edit ${s.name}`} onClick={() => setModal({ type: 'form', supplier: s })}>Edit</Button>
+                  <Button variant="delete" icon={Trash2} aria-label={`Hapus ${s.name}`} onClick={() => setModal({ type: 'delete', supplier: s })}>Hapus</Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
 
       {modal?.type === 'form' && <SupplierFormModal supplier={modal.supplier} onClose={closeModal} onSaved={afterChange} />}
       {modal?.type === 'delete' && <DeleteSupplierModal supplier={modal.supplier} onClose={closeModal} onDeleted={afterChange} />}
-      {toast && <div className="pm-toast">{toast}</div>}
+      <Toast toast={toast} />
     </AppLayout>
   )
 }

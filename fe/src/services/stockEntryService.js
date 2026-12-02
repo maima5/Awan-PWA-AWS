@@ -4,7 +4,10 @@ import api, { unwrap } from './api.js'
 export const getStockEntries = (params) => api.get('/api/stock-entries', { params }).then(unwrap)
 
 // Catat barang masuk -> stok barang bertambah otomatis di backend
-// body: { product_id, supplier_id, quantity, buy_price, date? }
+// body: { product_id | new_product, supplier_id, quantity, buy_price, date? }
+// new_product: { name, category_id, unit, price, min_stock } -> barang dibuat sekaligus (stok 0 + quantity).
+// Jika ada isian yang salah, barang baru TIDAK dibuat. Field error barang baru: 'new_product.<field>'.
+// Respons: entry + stock_before + current_stock + is_low_stock + new_product_created + product
 export const createStockEntry = (body) => api.post('/api/stock-entries', body).then(unwrap)
 
 // Ubah catatan barang masuk -> stok disesuaikan backend (jumlah lama dibatalkan, jumlah baru diterapkan).

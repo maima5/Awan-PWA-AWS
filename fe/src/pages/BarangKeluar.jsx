@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Upload, Package, Wallet, Pencil, Trash2, Save } from 'lucide-react'
 import AppLayout from '../components/AppLayout.jsx'
-import { IconUpload, IconBox, IconWallet, IconEdit, IconTrash } from '../components/Icons.jsx'
+import {
+  Badge, Button, Card, Field, Input, PageHeader, Pager, Select, Stepper, Table, TableState, Toast, useToast, rowNo, ICON_SM
+} from '../components/ui/index.js'
 import StockOutFormModal from './barang-keluar/StockOutFormModal.jsx'
 import DeleteStockOutModal from './barang-keluar/DeleteStockOutModal.jsx'
 import {
@@ -8,9 +11,10 @@ import {
 } from '../services/stockOutService.js'
 import { tanggal } from '../utils/format.js'
 import { todayISO } from '../utils/date.js'
-import './Pemasok.css' // gaya dasar (kartu, tabel, form, tombol)
-import './BarangMasuk.css' // input, jumlah, tumpukan kartu
-import './BarangKeluar.css'
+
+const COLUMNS = ['No', 'Tanggal', 'Barang', 'Jumlah', 'Alasan', 'Aksi']
+// Warna alasan: terjual = sukses, rusak/kedaluwarsa = bahaya, kasbon & lainnya = netral
+const REASON_TONE = { sold: 'success', damaged: 'danger', expired: 'danger' }
 
 const emptyForm = () => ({ product_id: '', quantity: '1', date: todayISO(), reason: REASONS[0].value })
 
@@ -19,7 +23,7 @@ export default function BarangKeluar() {
   const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState(null) // { message, field }
   const [saving, setSaving] = useState(false)
-  const [toast, setToast] = useState('')
+  const [toast, showToast] = useToast()
 
   const [rows, setRows] = useState([])
   const [meta, setMeta] = useState({ page: 1, per_page: 8, total: 0, total_pages: 1 })
@@ -59,18 +63,13 @@ export default function BarangKeluar() {
 
   useEffect(() => { loadHistory() }, [loadHistory])
 
-  useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(''), 3500)
-    return () => clearTimeout(t)
-  }, [toast])
-
   const selected = products.find((p) => String(p.id) === String(form.product_id))
 
-  const set = (key) => (e) => {
-    setForm({ ...form, [key]: e.target.value })
+  const setValue = (key, value) => {
+    setForm((f) => ({ ...f, [key]: value }))
     if (error?.field === key || (error && !error.field)) setError(null)
   }
+  const set = (key) => (e) => setValue(key, e.target.value)
 
   const submit = async (e) => {
     e.preventDefault()
@@ -85,7 +84,7 @@ export default function BarangKeluar() {
       if (!body.date) delete body.date
       const r = await createStockOut(body)
       const d = r.data
-      setToast(
+      showToast(
         `Tersimpan. Stok ${d.product_name ?? selected?.name} sekarang ${d.current_stock} ${d.unit ?? selected?.unit ?? ''}` +
         (d.is_low_stock ? ' (stok menipis!)' : '')
       )
@@ -102,131 +101,93 @@ export default function BarangKeluar() {
 
   const afterChange = (msg) => {
     setModal(null)
-    setToast(msg)
+    showToast(msg)
     loadHistory()
     loadOptions()
   }
 
-  const fieldErr = (key) => error?.field === key && <small className="pm-field-error">{error.message}</small>
+  const errOf = (key) => (error?.field === key ? error.message : null)
   const lowSelected = selected && selected.stock <= (selected.min_stock ?? 0)
 
   return (
     <AppLayout title="Barang Keluar">
-      <div className="pm-head">
-        <h1>Barang Keluar</h1>
-      </div>
+      <PageHeader title="Barang Keluar" subtitle="Catat barang yang terjual, rusak, atau kedaluwarsa. Stok barang akan berkurang otomatis." />
 
-      <div className="bm-stack">
-        {/* ====== Form catat barang keluar ====== */}
-        <section className="pm-card">
-          <div className="bm-form-head">
-            <IconUpload size={16} />
-            <h3>Catat Barang Keluar</h3>
-          </div>
-          <form onSubmit={submit} noValidate className="pm-form bk-form">
-            <label>
-              Barang
-              <select className="bm-input" value={form.product_id} onChange={set('product_id')}>
+      {/* ====== Form catat barang keluar ====== */}
+      <Card title="Catat Barang Keluar" icon={Upload}>
+        <form onSubmit={submit} noValidate className="form entry-form">
+          <div className="out-form">
+            <Field
+              label="Barang"
+              htmlFor="bk-product"
+              error={errOf('product_id')}
+              hint={selected && <>Stok saat ini: <strong className={lowSelected ? 'stock-left' : ''}>{selected.stock}</strong></>}
+            >
+              <Select id="bk-product" value={form.product_id} onChange={set('product_id')}>
                 <option value="">Pilih barang</option>
                 {products.map((p) => <option key={p.id} value={p.id}>{p.name} — stok {p.stock}</option>)}
-              </select>
-              {selected && (
-                <span className="bk-stock-hint">
-                  <IconBox size={11} /> Stok saat ini: <b className={lowSelected ? 'low' : ''}>{selected.stock}</b>
-                </span>
-              )}
-              {fieldErr('product_id')}
-            </label>
-
-            <label>
-              Jumlah
-              <input type="number" min="1" className="bm-input" value={form.quantity} onChange={set('quantity')} />
-              {fieldErr('quantity')}
-            </label>
-
-            <label>
-              Tanggal
-              <input type="date" className="bm-input" value={form.date} max={todayISO()} onChange={set('date')} />
-              {fieldErr('date')}
-            </label>
-
-            <label>
-              Alasan
-              <select className="bm-input" value={form.reason} onChange={set('reason')}>
+              </Select>
+            </Field>
+            <Field label="Jumlah" error={errOf('quantity')}>
+              <Stepper value={form.quantity} onChange={(v) => setValue('quantity', v)} invalid={!!errOf('quantity')} />
+            </Field>
+            <Field label="Tanggal" htmlFor="bk-date" error={errOf('date')}>
+              <Input id="bk-date" type="date" value={form.date} max={todayISO()} onChange={set('date')} />
+            </Field>
+            <Field label="Alasan" htmlFor="bk-reason" error={errOf('reason')}>
+              <Select id="bk-reason" value={form.reason} onChange={set('reason')}>
                 {REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
-              {fieldErr('reason')}
-            </label>
-
-            <button type="submit" className="pm-btn primary bk-submit" disabled={saving}>
-              <IconUpload size={16} /> {saving ? 'Menyimpan...' : 'Simpan'}
-            </button>
-          </form>
-          {error && !error.field && <p className="pm-alert bk-alert">{error.message}</p>}
-        </section>
-
-        {/* ====== Riwayat barang keluar ====== */}
-        <section className="pm-card">
-          <div className="pm-card-head">
-            <h3>Riwayat Barang Keluar</h3>
-            <span className="bm-count">{meta.total} catatan</span>
+              </Select>
+            </Field>
           </div>
-
-          {listError && <p className="pm-alert" style={{ margin: 16 }}>{listError}</p>}
-
-          <div className="pm-table-scroll">
-            <table className="pm-table">
-              <thead>
-                <tr><th>TANGGAL</th><th>BARANG</th><th>JUMLAH</th><th>ALASAN</th><th>AKSI</th></tr>
-              </thead>
-              <tbody>
-                {loading && <tr><td colSpan={5} className="pm-empty">Memuat data...</td></tr>}
-                {!loading && !listError && rows.length === 0 && (
-                  <tr><td colSpan={5} className="pm-empty">Belum ada barang keluar.</td></tr>
-                )}
-                {!loading && rows.map((r) => {
-                  const debt = isDebtRow(r)
-                  return (
-                    <tr key={r.id}>
-                      <td className="bm-nowrap">{tanggal(r.date)}</td>
-                      <td className="pm-name">
-                        {debt ? <IconWallet size={14} /> : <IconBox size={14} />} <span>{r.product_name}</span>
-                      </td>
-                      <td><span className="bk-qty">-{r.quantity}</span></td>
-                      <td><span className={`bk-reason ${debt ? 'debt' : (r.reason in { sold: 1, damaged: 1, expired: 1 } ? r.reason : 'other')}`}>{reasonLabel(r)}</span></td>
-                      <td>
-                        {debt ? (
-                          <span className="bk-readonly">Hanya dapat diubah dari menu Kasbon</span>
-                        ) : (
-                          <div className="pm-actions">
-                            <button className="bk-act-btn edit" aria-label={`Edit barang keluar ${r.product_name}`} onClick={() => setModal({ type: 'edit', entry: r })}>
-                              <IconEdit size={13} /> Edit
-                            </button>
-                            <button className="bk-act-btn del" aria-label={`Hapus barang keluar ${r.product_name}`} onClick={() => setModal({ type: 'delete', entry: r })}>
-                              <IconTrash size={13} /> Hapus
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+          <div className="entry-foot">
+            {error && !error.field && <p className="alert">{error.message}</p>}
+            <Button type="submit" variant="primary" icon={Save} disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan'}</Button>
           </div>
+        </form>
+      </Card>
 
-          <div className="pm-card-foot">
-            <span className="pm-muted">Baris Kasbon bersifat hanya-baca pada halaman ini</span>
-            <div className="pm-pager">
-              <button disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
-              {Array.from({ length: meta.total_pages }, (_, i) => i + 1).map((n) => (
-                <button key={n} className={n === page ? 'on' : ''} onClick={() => setPage(n)}>{n}</button>
-              ))}
-              <button disabled={page >= meta.total_pages} onClick={() => setPage(page + 1)}>›</button>
-            </div>
-          </div>
-        </section>
-      </div>
+      {/* ====== Riwayat barang keluar ====== */}
+      <Card
+        title="Riwayat Barang Keluar"
+        clip
+        actions={<Badge tone="warn">{meta.total} catatan</Badge>}
+        footer={
+          <>
+            <span>Baris Kasbon hanya bisa diubah dari menu Kasbon</span>
+            <Pager page={page} totalPages={meta.total_pages} onChange={setPage} />
+          </>
+        }
+      >
+        {listError && <p className="alert">{listError}</p>}
+        <Table columns={COLUMNS}>
+          {loading && <TableState colSpan={COLUMNS.length}>Memuat data...</TableState>}
+          {!loading && !listError && rows.length === 0 && <TableState colSpan={COLUMNS.length}>Belum ada barang keluar.</TableState>}
+          {!loading && rows.map((r, i) => {
+            const debt = isDebtRow(r)
+            const Icon = debt ? Wallet : Package
+            return (
+              <tr key={r.id}>
+                <td className="row-no">{rowNo((meta.page - 1) * meta.per_page + i + 1)}</td>
+                <td className="nowrap">{tanggal(r.date)}</td>
+                <td><span className="cell-name"><Icon size={ICON_SM} />{r.product_name}</span></td>
+                <td><Badge tone="danger" width="sm">-{r.quantity}</Badge></td>
+                <td><Badge tone={debt ? 'neutral' : REASON_TONE[r.reason] ?? 'neutral'} width="sm">{reasonLabel(r)}</Badge></td>
+                <td>
+                  {debt ? (
+                    <span className="cell-muted">Ubah lewat menu Kasbon</span>
+                  ) : (
+                    <div className="actions">
+                      <Button variant="edit" icon={Pencil} aria-label={`Edit barang keluar ${r.product_name}`} onClick={() => setModal({ type: 'edit', entry: r })}>Edit</Button>
+                      <Button variant="delete" icon={Trash2} aria-label={`Hapus barang keluar ${r.product_name}`} onClick={() => setModal({ type: 'delete', entry: r })}>Hapus</Button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+        </Table>
+      </Card>
 
       {modal?.type === 'edit' && (
         <StockOutFormModal entry={modal.entry} products={products} onClose={() => setModal(null)} onSaved={afterChange} />
@@ -234,7 +195,7 @@ export default function BarangKeluar() {
       {modal?.type === 'delete' && (
         <DeleteStockOutModal entry={modal.entry} onClose={() => setModal(null)} onDeleted={afterChange} />
       )}
-      {toast && <div className="pm-toast">{toast}</div>}
+      <Toast toast={toast} />
     </AppLayout>
   )
 }

@@ -26,9 +26,13 @@ export const formatJam = (iso) =>
     timeZone: 'Asia/Jakarta'
   }) + ' WIB'
 
-// display_status dari backend ('Lunas' | 'Lewat Tempo' | 'Belum Lunas') -> kelas badge
-const STATUS_CLASS = { Lunas: 'paid', 'Lewat Tempo': 'late', 'Belum Lunas': 'pending' }
+// display_status dari backend ('Lunas' | 'Lewat Tempo' | 'Belum Lunas') -> tone Badge
+const STATUS_TONE = { Lunas: 'success', 'Lewat Tempo': 'danger', 'Belum Lunas': 'warn' }
 export const debtStatus = (displayStatus) => ({
   label: displayStatus || 'Belum Lunas',
-  cls: STATUS_CLASS[displayStatus] || 'pending'
+  tone: STATUS_TONE[displayStatus] || 'warn'
 })
+
+// '2026-12-02T15:17:03Z' -> '22.17' (jam singkat untuk kalimat, mis. "dicek pukul 22.17")
+export const formatJamPendek = (iso) =>
+  new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })

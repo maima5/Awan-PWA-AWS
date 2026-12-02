@@ -9,8 +9,16 @@ const api = axios.create({
 
 // Semua response backend berbentuk { success, data, meta }.
 // Kalau bukan, biasanya VITE_API_URL salah dan request nyasar ke server Vite (balasannya index.html).
+// Nama event yang dikirim setiap kali data berhasil diubah (POST/PUT/PATCH/DELETE).
+// Didengar oleh NotificationsProvider supaya lonceng ikut diperbarui tanpa reload halaman.
+export const DATA_CHANGED = 'warung:data-changed'
+
 api.interceptors.response.use((res) => {
-  if (res.data && typeof res.data === 'object' && 'success' in res.data) return res
+  if (res.data && typeof res.data === 'object' && 'success' in res.data) {
+    const method = (res.config?.method || 'get').toLowerCase()
+    if (method !== 'get' && res.data.success) window.dispatchEvent(new Event(DATA_CHANGED))
+    return res
+  }
   const err = new Error('Respons bukan dari backend Warung Kita')
   err.code = 'BAD_SHAPE'
   err.config = res.config

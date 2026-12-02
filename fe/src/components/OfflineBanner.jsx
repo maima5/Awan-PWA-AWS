@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { WifiOff } from 'lucide-react'
+import { ICON_SM } from './ui/icons.js'
 
 export default function OfflineBanner() {
   const [online, setOnline] = useState(navigator.onLine)
@@ -18,7 +19,7 @@ export default function OfflineBanner() {
   if (online) return null
   return (
     <div className="offline-banner" role="status">
-      <WifiOff size={14} />
+      <WifiOff size={ICON_SM} />
       Kamu sedang offline. Data yang tampil bisa jadi bukan yang terbaru.
     </div>
   )

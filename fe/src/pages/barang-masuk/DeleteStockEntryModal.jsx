@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import Modal from '../../components/Modal.jsx'
+import { Trash2, X } from 'lucide-react'
+import { Button, Modal, ModalActions, Note } from '../../components/ui/index.js'
 import NegativeStockWarning from './NegativeStockWarning.jsx'
 import { deleteStockEntry, getApiError, NEGATIVE_STOCK } from '../../services/stockEntryService.js'
 import { tanggal } from '../../utils/format.js'
 
 // Hapus catatan barang masuk -> stok barang berkurang sebanyak jumlah catatan.
-export default function DeleteStockEntryModal({ entry, onClose, onDeleted }) {
+// product = barang terkini (untuk pratinjau stok), boleh null jika belum dimuat.
+export default function DeleteStockEntryModal({ entry, product, onClose, onDeleted }) {
   const [error, setError] = useState(null) // { message, field, code }
   const [deleting, setDeleting] = useState(false)
 
@@ -14,25 +16,41 @@ export default function DeleteStockEntryModal({ entry, onClose, onDeleted }) {
     if (!force) setError(null)
     try {
       const r = await deleteStockEntry(entry.id, { force })
-      onDeleted(`Catatan dihapus. Stok ${r.data.product_name} sekarang ${r.data.current_stock} ${r.data.unit}`)
+      onDeleted(`Berhasil dihapus. Stok ${r.data.product_name} sekarang ${r.data.current_stock} ${r.data.unit}.`)
     } catch (err) {
-      setError(getApiError(err, 'Gagal menghapus catatan barang masuk.'))
+      setError(getApiError(err, 'Catatan belum bisa dihapus. Coba lagi.'))
     } finally {
       setDeleting(false)
     }
   }
 
   const negative = error?.code === NEGATIVE_STOCK
+  const before = product?.stock
+  const after = before == null ? null : before - entry.quantity
+  const minus = after != null && after < 0
 
   return (
-    <Modal title="Hapus Barang Masuk" onClose={onClose}>
-      <p className="pm-text">
-        Hapus catatan <strong>{entry.product_name} +{entry.quantity} {entry.unit}</strong> dari{' '}
-        <strong>{entry.supplier_name}</strong> ({tanggal(entry.date)})? Stok {entry.product_name} akan
-        berkurang {entry.quantity} {entry.unit}.
+    <Modal title="Hapus catatan stok datang?" onClose={onClose} size="sm">
+      <p className="modal-text">
+        Catatan: <strong>{entry.product_name} +{entry.quantity} {entry.unit}</strong> dari {entry.supplier_name},{' '}
+        {tanggal(entry.date)}.
       </p>
 
-      {error && !negative && <p className="pm-alert">{error.message}</p>}
+      <Note tone={minus ? 'danger' : 'warn'} icon={Trash2}>
+        <p>
+          {before == null ? (
+            <>Stok {entry.product_name} akan berkurang {entry.quantity}. Lanjutkan?</>
+          ) : (
+            <>
+              Stok <strong>{entry.product_name}</strong> akan berkurang {entry.quantity}{' '}
+              (<strong>{before} → {minus ? 0 : after}</strong>). Lanjutkan?
+            </>
+          )}
+        </p>
+        {minus && <p>Stok sekarang lebih kecil dari jumlah catatan ini, jadi stok akan dijadikan 0.</p>}
+      </Note>
+
+      {error && !negative && <p className="alert" role="alert">{error.message}</p>}
 
       {negative ? (
         <NegativeStockWarning
@@ -43,12 +61,10 @@ export default function DeleteStockEntryModal({ entry, onClose, onDeleted }) {
           onConfirm={() => remove(true)}
         />
       ) : (
-        <div className="pm-modal-actions">
-          <button className="pm-btn ghost" onClick={onClose}>Batal</button>
-          <button className="pm-btn danger" onClick={() => remove(false)} disabled={deleting}>
-            {deleting ? 'Menghapus...' : 'Hapus'}
-          </button>
-        </div>
+        <ModalActions>
+          <Button icon={X} onClick={onClose}>Batal</Button>
+          <Button variant="danger" icon={Trash2} onClick={() => remove(false)} disabled={deleting}>{deleting ? 'Menghapus…' : 'Ya, hapus'}</Button>
+        </ModalActions>
       )}
     </Modal>
   )

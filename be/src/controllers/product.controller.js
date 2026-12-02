@@ -5,32 +5,14 @@ const { badRequest, conflict } = require('../utils/httpError')
 const {
   isBlank,
   toInt,
-  nextId,
   findById,
-  requireRef,
-  requireText,
   requireInt,
   getBody,
   parsePagination,
   paginate
 } = require('../utils/validate')
-const { productView } = require('../services/views')
-
-// Validasi field yang sama untuk create dan update (tanpa stock).
-function validate(body, selfId = null) {
-  const name = requireText(body.name, 'name', 'Nama barang')
-  const unit = requireText(body.unit, 'unit', 'Satuan')
-  const price = requireInt(body.price, 1, 'price', 'Harga jual')
-  const min_stock = requireInt(body.min_stock, 0, 'min_stock', 'Stok minimum')
-  const category = requireRef(db.categories, body.category_id, 'category_id', 'Kategori')
-
-  const duplicate = db.products.some(
-    (p) => p.id !== selfId && p.name.toLowerCase() === name.toLowerCase()
-  )
-  if (duplicate) throw conflict(`Barang "${name}" sudah ada`, 'name')
-
-  return { name, category_id: category.id, unit, price, min_stock }
-}
+const { productView, isLowStock } = require('../services/views')
+const { validateProduct, buildProduct } = require('../services/productRules')
 
 exports.list = (req, res) => {
   const { page, perPage } = parsePagination(req.query)
@@ -38,10 +20,13 @@ exports.list = (req, res) => {
   const categoryId = isBlank(req.query.category_id)
     ? null
     : requireInt(req.query.category_id, 1, 'category_id', 'Kategori')
+  // ?low_stock=true -> hanya barang dengan stok <= stok minimum
+  const lowOnly = req.query.low_stock === 'true' || req.query.low_stock === '1'
 
   const rows = db.products
     .filter((p) => !search || p.name.toLowerCase().includes(search))
     .filter((p) => categoryId === null || p.category_id === categoryId)
+    .filter((p) => !lowOnly || isLowStock(p))
     .map(productView)
 
   const { items, meta } = paginate(rows, page, perPage)
@@ -52,20 +37,11 @@ exports.detail = (req, res) => {
   ok(res, productView(findById(db.products, req.params.id, 'Barang')))
 }
 
+// Barang baru selalu stok 0. Field stock dari client DIABAIKAN:
+// stok hanya bertambah lewat Barang Masuk, dan berkurang lewat Barang Keluar / Kasbon.
 exports.create = (req, res) => {
-  const body = getBody(req)
-  const data = validate(body)
-  const stock = requireInt(body.stock, 0, 'stock', 'Stok awal')
-
-  const product = {
-    id: nextId(db.products),
-    name: data.name,
-    category_id: data.category_id,
-    unit: data.unit,
-    price: data.price,
-    stock,
-    min_stock: data.min_stock
-  }
+  const data = validateProduct(getBody(req))
+  const product = buildProduct(data)
   db.products.push(product)
   created(res, productView(product))
 }
@@ -73,12 +49,12 @@ exports.create = (req, res) => {
 exports.update = (req, res) => {
   const product = findById(db.products, req.params.id, 'Barang')
   const body = getBody(req)
-  const data = validate(body, product.id)
+  const data = validateProduct(body, product.id)
 
   // Stok hanya boleh berubah lewat transaksi. Nilai yang sama (form kirim ulang) tetap diterima.
   if (!isBlank(body.stock) && toInt(body.stock) !== product.stock) {
     throw badRequest(
-      'Stok tidak bisa diubah lewat edit barang. Gunakan menu Barang Masuk atau Barang Keluar',
+      'Stok tidak bisa diubah di sini. Untuk menambah stok, catat di menu Barang Masuk. Untuk mengurangi, catat di Barang Keluar',
       'stock'
     )
   }
@@ -93,17 +69,24 @@ exports.remove = (req, res) => {
   if (entries > 0) {
     throw conflict(`Hapus atau ubah ${entries} catatan barang masuk barang ini dulu`)
   }
-  const unpaid = db.debts.filter((d) => d.product_id === product.id && d.status === 'unpaid').length
+  // Kasbon berisi beberapa barang: cek setiap item di nota yang belum lunas
+  const unpaid = db.debts.filter(
+    (d) => d.status === 'unpaid' && d.items.some((i) => i.product_id === product.id)
+  ).length
   if (unpaid > 0) {
     throw conflict(`Lunasi dulu ${unpaid} kasbon belum lunas untuk barang ini`)
   }
 
-  // Barang keluar & kasbon lunas tetap disimpan sebagai riwayat: simpan nama, lepaskan relasinya
-  for (const record of [...db.stock_outs, ...db.debts]) {
-    if (record.product_id === product.id) {
-      record.product_name = product.name
-      record.product_id = null
+  // Barang keluar & kasbon lunas tetap disimpan sebagai riwayat: simpan nama, lepaskan relasinya.
+  // Item kasbon sudah menyimpan salinan nama/satuan/harga, jadi cukup lepaskan product_id.
+  for (const out of db.stock_outs) {
+    if (out.product_id === product.id) {
+      out.product_name = product.name
+      out.product_id = null
     }
+  }
+  for (const item of db.debts.flatMap((d) => d.items)) {
+    if (item.product_id === product.id) item.product_id = null
   }
   db.products.splice(db.products.indexOf(product), 1)
   ok(res, productView(product))

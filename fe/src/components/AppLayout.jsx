@@ -1,7 +1,7 @@
 import { Topbar } from './Navbar.jsx'
 
-// Pembungkus halaman (Pemasok, Pelanggan, Barang Masuk).
-// Sidebar sudah dipasang sekali di App.jsx, jadi di sini cukup Topbar + area konten.
+// Pembungkus halaman. Sidebar dipasang sekali di App.jsx, jadi di sini cukup Topbar + area konten.
+// Isi lonceng diambil Topbar sendiri dari NotificationsProvider (sama di semua halaman).
 export default function AppLayout({ title, children }) {
   return (
     <>

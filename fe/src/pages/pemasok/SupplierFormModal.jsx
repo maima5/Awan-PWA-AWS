@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import Modal from '../../components/Modal.jsx'
+import { Save, X } from 'lucide-react'
+import { Button, Field, Input, Modal, ModalActions, Textarea } from '../../components/ui/index.js'
 import { createSupplier, updateSupplier, getApiError } from '../../services/supplierService.js'
 
 // supplier = null -> tambah, supplier = {...} -> edit
@@ -32,33 +33,25 @@ export default function SupplierFormModal({ supplier, onClose, onSaved }) {
     }
   }
 
-  const fieldErr = (key) => error?.field === key && <small className="pm-field-error">{error.message}</small>
+  const errOf = (key) => (error?.field === key ? error.message : null)
 
   return (
     <Modal title={supplier ? 'Edit Pemasok' : 'Tambah Pemasok'} onClose={onClose}>
-      <form onSubmit={submit} className="pm-form">
-        <label>
-          Nama Pemasok
-          <input value={form.name} onChange={set('name')} placeholder="mis. CV Sumber Makmur" autoFocus />
-          {fieldErr('name')}
-        </label>
-        <label>
-          No. Telepon
-          <input value={form.phone} onChange={set('phone')} placeholder="mis. 0812 3344 5566" inputMode="tel" />
-          {fieldErr('phone')}
-        </label>
-        <label>
-          Alamat
-          <textarea rows={3} value={form.address} onChange={set('address')} placeholder="Alamat lengkap pemasok" />
-          {fieldErr('address')}
-        </label>
-        {error && !error.field && <p className="pm-alert">{error.message}</p>}
-        <div className="pm-modal-actions">
-          <button type="button" className="pm-btn ghost" onClick={onClose}>Batal</button>
-          <button type="submit" className="pm-btn primary" disabled={saving}>
-            {saving ? 'Menyimpan...' : 'Simpan'}
-          </button>
-        </div>
+      <form onSubmit={submit} className="form">
+        <Field label="Nama Pemasok" htmlFor="s-name" error={errOf('name')}>
+          <Input id="s-name" value={form.name} onChange={set('name')} placeholder="mis. CV Sumber Makmur" autoFocus invalid={!!errOf('name')} />
+        </Field>
+        <Field label="No. Telepon" htmlFor="s-phone" error={errOf('phone')}>
+          <Input id="s-phone" value={form.phone} onChange={set('phone')} placeholder="mis. 0812 3344 5566" inputMode="tel" invalid={!!errOf('phone')} />
+        </Field>
+        <Field label="Alamat" htmlFor="s-address" error={errOf('address')}>
+          <Textarea id="s-address" rows={3} value={form.address} onChange={set('address')} placeholder="Alamat lengkap pemasok" invalid={!!errOf('address')} />
+        </Field>
+        {error && !error.field && <p className="alert">{error.message}</p>}
+        <ModalActions>
+          <Button icon={X} onClick={onClose}>Batal</Button>
+          <Button type="submit" variant="primary" icon={Save} disabled={saving}>{saving ? 'Menyimpan...' : 'Simpan'}</Button>
+        </ModalActions>
       </form>
     </Modal>
   )

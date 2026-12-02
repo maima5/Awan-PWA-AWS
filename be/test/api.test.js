@@ -49,8 +49,7 @@ describe('Skenario uji wajib', () => {
 
     const res = await call('POST', '/debts', {
       customer_id: 1,
-      product_id: 3,
-      quantity: 4,
+      items: [{ product_id: 3, quantity: 4, price: 1 }], // price harus diabaikan
       amount: 1 // harus diabaikan
     })
 
@@ -59,7 +58,10 @@ describe('Skenario uji wajib', () => {
     assert.equal(res.body.data.status, 'unpaid')
     assert.equal(res.body.data.date, today())
     assert.equal(res.body.data.due_date, daysAgo(-7))
-    assert.equal(res.body.data.current_stock, stockBefore - 4)
+    assert.deepEqual(res.body.data.items, [
+      { product_id: 3, product_name: 'Mi Instan Goreng', unit: 'Bungkus', price: 3500, quantity: 4, subtotal: 14000 }
+    ])
+    assert.equal(res.body.data.products[0].current_stock, stockBefore - 4)
 
     assert.equal(db.debts.length, debtsBefore + 1)
     assert.equal(db.stock_outs.length, 1)
@@ -184,13 +186,25 @@ describe('Barang', () => {
     const dup = await call('POST', '/products', { ...base, name: 'kopi kapal api' })
     assert.equal(dup.status, 409)
 
-    assert.equal((await call('POST', '/products', { ...base, stock: -1 })).status, 400)
     assert.equal(db.products.length, 8)
 
+    // stock dari client diabaikan: barang baru selalu stok 0
     const ok = await call('POST', '/products', base)
     assert.equal(ok.status, 201)
     assert.equal(ok.body.data.id, 9)
-    assert.equal(ok.body.data.is_low_stock, false)
+    assert.equal(ok.body.data.stock, 0)
+    assert.equal(product(9).stock, 0)
+    assert.equal(ok.body.data.is_low_stock, true)
+  })
+
+  test('U1. stock tidak wajib dan nilai apa pun diabaikan', async () => {
+    const base = { name: 'Teh Celup', category_id: 2, unit: 'Kotak', price: 5000, min_stock: 5 }
+    const noStock = await call('POST', '/products', base)
+    assert.equal(noStock.status, 201)
+    assert.equal(noStock.body.data.stock, 0)
+    const weird = await call('POST', '/products', { ...base, name: 'Teh Melati', stock: -1 })
+    assert.equal(weird.status, 201)
+    assert.equal(weird.body.data.stock, 0)
   })
 
   test('stok tidak boleh diubah lewat edit', async () => {
@@ -302,6 +316,75 @@ describe('Barang masuk (F5)', () => {
   })
 })
 
+describe('U1. Barang masuk dengan barang baru sekaligus', () => {
+  const newProduct = { name: 'Teh Celup Sariwangi', category_id: 2, unit: 'Kotak', price: 6000, min_stock: 5 }
+
+  test('barang & stok tercipta bersamaan', async () => {
+    const res = await call('POST', '/stock-entries', { new_product: newProduct, supplier_id: 1, quantity: 12, buy_price: 4500 })
+    assert.equal(res.status, 201)
+    assert.equal(res.body.data.new_product_created, true)
+    assert.equal(res.body.data.stock_before, 0)
+    assert.equal(res.body.data.current_stock, 12)
+    assert.equal(res.body.data.product_name, 'Teh Celup Sariwangi')
+    assert.equal(res.body.data.product.category_name, 'Minuman')
+
+    const created = db.products.find((p) => p.name === 'Teh Celup Sariwangi')
+    assert.equal(created.stock, 12)
+    assert.equal(created.price, 6000)
+    assert.equal(db.stock_entries.at(-1).product_id, created.id)
+  })
+
+  test('new_product menggantikan product_id', async () => {
+    const res = await call('POST', '/stock-entries', { product_id: 1, new_product: newProduct, supplier_id: 1, quantity: 2, buy_price: 4500 })
+    assert.equal(res.status, 201)
+    assert.equal(product(1).stock, 24)
+    assert.equal(db.products.length, 9)
+  })
+
+  test('pemasok tidak valid -> barang juga TIDAK tercipta', async () => {
+    const res = await call('POST', '/stock-entries', { new_product: newProduct, supplier_id: 99, quantity: 12, buy_price: 4500 })
+    assert.equal(res.status, 404)
+    assert.equal(res.body.error.field, 'supplier_id')
+    assert.equal(db.products.length, 8)
+    assert.equal(db.stock_entries.length, 5)
+  })
+
+  test('jumlah / harga / tanggal salah -> tidak ada yang dibuat', async () => {
+    const bad = [
+      { quantity: 0, buy_price: 4500 },
+      { quantity: 1, buy_price: 0 },
+      { quantity: 1, buy_price: 4500, date: daysAgo(-1) }
+    ]
+    for (const b of bad) {
+      const res = await call('POST', '/stock-entries', { new_product: newProduct, supplier_id: 1, ...b })
+      assert.equal(res.status, 400)
+    }
+    assert.equal(db.products.length, 8)
+    assert.equal(db.stock_entries.length, 5)
+  })
+
+  test('data barang baru salah -> field berawalan new_product.', async () => {
+    const noName = await call('POST', '/stock-entries', { new_product: { ...newProduct, name: ' ' }, supplier_id: 1, quantity: 1, buy_price: 1 })
+    assert.equal(noName.status, 400)
+    assert.equal(noName.body.error.field, 'new_product.name')
+
+    const dup = await call('POST', '/stock-entries', { new_product: { ...newProduct, name: 'kopi kapal api' }, supplier_id: 1, quantity: 1, buy_price: 1 })
+    assert.equal(dup.status, 409)
+    assert.equal(dup.body.error.field, 'new_product.name')
+
+    const badCat = await call('POST', '/stock-entries', { new_product: { ...newProduct, category_id: 99 }, supplier_id: 1, quantity: 1, buy_price: 1 })
+    assert.equal(badCat.status, 404)
+    assert.equal(badCat.body.error.field, 'new_product.category_id')
+
+    const notObject = await call('POST', '/stock-entries', { new_product: 'Teh', supplier_id: 1, quantity: 1, buy_price: 1 })
+    assert.equal(notObject.status, 400)
+    assert.equal(notObject.body.error.field, 'new_product')
+
+    assert.equal(db.products.length, 8)
+    assert.equal(db.stock_entries.length, 5)
+  })
+})
+
 describe('Barang keluar (F6)', () => {
   test('berhasil mengurangi stok', async () => {
     const res = await call('POST', '/stock-outs', { product_id: 1, quantity: 15, reason: 'damaged' })
@@ -320,15 +403,16 @@ describe('Barang keluar (F6)', () => {
 
 describe('Kasbon (F7, F8, F10)', () => {
   test('due_date tidak boleh sebelum date', async () => {
-    const res = await call('POST', '/debts', { customer_id: 1, product_id: 3, quantity: 1, date: daysAgo(10), due_date: daysAgo(11) })
+    const res = await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 3, quantity: 1 }], date: daysAgo(10), due_date: daysAgo(11) })
     assert.equal(res.status, 400)
     assert.equal(res.body.error.field, 'due_date')
     assert.equal(db.debts.length, 5)
   })
 
   test('kasbon melebihi stok -> 409, tidak ada perubahan', async () => {
-    const res = await call('POST', '/debts', { customer_id: 1, product_id: 4, quantity: 5 })
+    const res = await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 4, quantity: 5 }] })
     assert.equal(res.status, 409)
+    assert.equal(res.body.error.message, 'Stok Kopi Kapal Api tinggal 4 Sachet. Kurangi jumlahnya atau catat stok datang dulu')
     assert.equal(db.debts.length, 5)
     assert.equal(db.stock_outs.length, 0)
     assert.equal(product(4).stock, 4)
@@ -351,13 +435,151 @@ describe('Kasbon (F7, F8, F10)', () => {
     const yuni = await call('GET', '/customers/5/debts')
     assert.equal(yuni.body.data.total_unpaid, 176000)
     assert.equal(yuni.body.data.rows.length, 1)
-    assert.equal(yuni.body.data.rows[0].product_name, 'Beras Ramos 5 kg')
+    assert.equal(yuni.body.data.rows[0].items_summary, 'Beras Ramos 5 kg')
+    assert.equal(yuni.body.data.rows[0].items[0].price * yuni.body.data.rows[0].items[0].quantity, 176000)
 
     const bayu = await call('GET', '/customers/4/debts') // kasbonnya sudah lunas
     assert.equal(bayu.body.data.total_unpaid, 0)
     assert.deepEqual(bayu.body.data.rows, [])
 
     assert.equal((await call('GET', '/customers/99/debts')).status, 404)
+  })
+})
+
+describe('U2. Kasbon banyak barang dalam satu nota', () => {
+  const stocks = () => Object.fromEntries(db.products.map((p) => [p.id, p.stock]))
+
+  test('3 barang: 1 nota, 3 stock_out, stok ketiganya berkurang, total = harga x jumlah', async () => {
+    const before = stocks()
+    const res = await call('POST', '/debts', {
+      customer_id: 3,
+      items: [
+        { product_id: 2, quantity: 2 }, // Minyak 18500
+        { product_id: 4, quantity: 3 }, // Kopi 2000
+        { product_id: 6, quantity: 1 } // Susu 6500
+      ]
+    })
+    assert.equal(res.status, 201)
+    const d = res.body.data
+    assert.equal(d.amount, 2 * 18500 + 3 * 2000 + 6500)
+    assert.deepEqual(d.items.map((i) => i.subtotal), [37000, 6000, 6500])
+    assert.equal(d.item_count, 3)
+    assert.equal(d.items_summary, 'Minyak Goreng 1 L, Kopi Kapal Api +1 lainnya')
+    assert.deepEqual(d.products.map((p) => [p.id, p.current_stock]), [[2, 6], [4, 1], [6, 30]])
+
+    assert.equal(db.debts.length, 6)
+    assert.equal(db.stock_outs.length, 3)
+    assert.ok(db.stock_outs.every((o) => o.reason === 'debt' && o.debt_id === d.id))
+    assert.deepEqual(db.stock_outs.map((o) => [o.product_id, o.quantity]), [[2, 2], [4, 3], [6, 1]])
+    assert.deepEqual(d.stock_out_ids, db.stock_outs.map((o) => o.id))
+    assert.equal(product(2).stock, before[2] - 2)
+    assert.equal(product(4).stock, before[4] - 3)
+    assert.equal(product(6).stock, before[6] - 1)
+  })
+
+  test('1 item stok kurang: ditolak, pesan menyebut barangnya, stok SEMUA barang tetap', async () => {
+    const before = stocks()
+    const res = await call('POST', '/debts', {
+      customer_id: 3,
+      items: [{ product_id: 2, quantity: 2 }, { product_id: 4, quantity: 9 }, { product_id: 6, quantity: 1 }]
+    })
+    assert.equal(res.status, 409)
+    assert.equal(res.body.error.code, 'ITEM_ERRORS')
+    assert.equal(res.body.error.field, 'items')
+    assert.deepEqual(res.body.error.items, [
+      { index: 1, product_id: 4, message: 'Stok Kopi Kapal Api tinggal 4 Sachet. Kurangi jumlahnya atau catat stok datang dulu' }
+    ])
+    assert.match(res.body.error.message, /Kopi Kapal Api/)
+    assert.deepEqual(stocks(), before)
+    assert.equal(db.debts.length, 5)
+    assert.equal(db.stock_outs.length, 0)
+  })
+
+  test('semua kesalahan dikumpulkan sekaligus (400 jika ada yang bukan soal stok)', async () => {
+    const res = await call('POST', '/debts', {
+      customer_id: 1,
+      items: [{ product_id: 4, quantity: 99 }, { product_id: 999, quantity: 1 }, { product_id: 3, quantity: 0 }, { quantity: 1 }]
+    })
+    assert.equal(res.status, 400)
+    assert.deepEqual(res.body.error.items.map((e) => [e.index, e.product_id]), [[0, 4], [1, 999], [2, 3], [3, null]])
+    assert.match(res.body.error.message, /^Ada 4 barang yang perlu diperbaiki/)
+    assert.equal(db.debts.length, 5)
+  })
+
+  test('product_id sama digabung, stok dicek dari jumlah gabungan', async () => {
+    const tooMuch = await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 4, quantity: 3 }, { product_id: 4, quantity: 2 }] })
+    assert.equal(tooMuch.status, 409)
+    assert.equal(product(4).stock, 4)
+
+    const res = await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 4, quantity: 1 }, { product_id: 3, quantity: 1 }, { product_id: 4, quantity: 2 }] })
+    assert.equal(res.status, 201)
+    assert.deepEqual(res.body.data.items.map((i) => [i.product_id, i.quantity]), [[4, 3], [3, 1]])
+    assert.equal(db.stock_outs.length, 2)
+    assert.equal(product(4).stock, 1)
+  })
+
+  test('items kosong / bukan array / lebih dari 20 -> 400; pelanggan tidak ada -> 404', async () => {
+    assert.equal((await call('POST', '/debts', { customer_id: 1, items: [] })).status, 400)
+    assert.equal((await call('POST', '/debts', { customer_id: 1 })).body.error.field, 'items')
+    assert.equal((await call('POST', '/debts', { customer_id: 1, items: 'kopi' })).status, 400)
+    const many = Array.from({ length: 21 }, () => ({ product_id: 3, quantity: 1 }))
+    assert.equal((await call('POST', '/debts', { customer_id: 1, items: many })).status, 400)
+    const noCustomer = await call('POST', '/debts', { customer_id: 99, items: [{ product_id: 3, quantity: 1 }] })
+    assert.equal(noCustomer.status, 404)
+    assert.equal(noCustomer.body.error.field, 'customer_id')
+    assert.equal(db.debts.length, 5)
+    assert.equal(product(3).stock, 64)
+  })
+
+  test('harga disalin: ubah harga barang tidak mengubah nota lama', async () => {
+    const res = await call('POST', '/debts', { customer_id: 2, items: [{ product_id: 8, quantity: 2 }] })
+    await call('PUT', '/products/8', { name: 'Keripik Pedas', category_id: 1, unit: 'Bungkus', price: 9000, min_stock: 8 })
+    const list = await call('GET', '/debts')
+    const nota = list.body.data.find((d) => d.id === res.body.data.id)
+    assert.deepEqual(nota.items[0], { product_id: 8, product_name: 'Keripik Singkong', unit: 'Bungkus', price: 8000, quantity: 2, subtotal: 16000 })
+    assert.equal(nota.amount, 16000)
+  })
+
+  test('halaman lama tetap jalan: daftar, per pelanggan, dashboard, lunasi, hapus barang', async () => {
+    const created = await call('POST', '/debts', { customer_id: 5, items: [{ product_id: 3, quantity: 2 }, { product_id: 8, quantity: 1 }] })
+    const id = created.body.data.id
+
+    const list = await call('GET', '/debts')
+    assert.equal(list.status, 200)
+    assert.equal(list.body.data[0].id, id)
+    assert.equal(list.body.data[0].items_summary, 'Mi Instan Goreng, Keripik Singkong')
+
+    const yuni = await call('GET', '/customers/5/debts')
+    assert.equal(yuni.body.data.rows.length, 2)
+    assert.equal(yuni.body.data.total_unpaid, 176000 + 7000 + 8000)
+
+    const dash = await call('GET', '/dashboard')
+    assert.equal(dash.body.data.recent_debts[0].id, id)
+    assert.equal(dash.body.data.recent_debts[0].item_count, 2)
+    assert.equal(dash.body.data.recent_debts[0].items_summary, 'Mi Instan Goreng, Keripik Singkong')
+    assert.equal(dash.body.data.total_unpaid, 427500 + 15000)
+
+    // Keripik ada di nota belum lunas -> tidak bisa dihapus; setelah lunas bisa
+    assert.equal((await call('DELETE', '/products/8')).status, 409)
+    const stockBefore = product(3).stock
+    const paid = await call('PATCH', `/debts/${id}/pay`)
+    assert.equal(paid.status, 200)
+    assert.equal(paid.body.data.items.length, 2)
+    assert.equal(product(3).stock, stockBefore)
+    assert.equal((await call('DELETE', '/products/8')).status, 200)
+
+    const after = (await call('GET', '/debts')).body.data.find((d) => d.id === id)
+    assert.equal(after.items[1].product_id, null)
+    assert.equal(after.items[1].product_name, 'Keripik Singkong')
+  })
+
+  test('seed: tiap nota 1 item, amount seed tetap, price x quantity = subtotal = amount', () => {
+    assert.deepEqual(db.debts.map((d) => d.amount), [176000, 92500, 78000, 125000, 48500])
+    for (const d of db.debts) {
+      assert.equal(d.items.length, 1)
+      assert.equal(d.items[0].price * d.items[0].quantity, d.items[0].subtotal)
+      assert.equal(d.items[0].subtotal, d.amount)
+    }
   })
 })
 
@@ -421,7 +643,7 @@ describe('F2. Tanggal mengikuti hari ini (WIB)', () => {
 
   test('barang keluar dan kasbon juga menolak tanggal besok', async () => {
     assert.equal((await call('POST', '/stock-outs', { product_id: 1, quantity: 1, reason: 'sold', date: daysAgo(-1) })).status, 400)
-    assert.equal((await call('POST', '/debts', { customer_id: 1, product_id: 1, quantity: 1, date: daysAgo(-1) })).status, 400)
+    assert.equal((await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 1, quantity: 1 }], date: daysAgo(-1) })).status, 400)
   })
 
   test('seed relatif terhadap hari ini', async () => {
@@ -546,12 +768,58 @@ describe('F4. Edit & hapus barang masuk', () => {
     const r3 = await call('DELETE', '/products/2')
     assert.equal(r3.status, 200)
 
-    const debt = db.debts.find((d) => d.id === 2)
-    assert.deepEqual({ id: debt.product_id, name: debt.product_name }, { id: null, name: 'Minyak Goreng 1 L' })
+    const item = db.debts.find((d) => d.id === 2).items[0]
+    assert.deepEqual({ id: item.product_id, name: item.product_name }, { id: null, name: 'Minyak Goreng 1 L' })
     const debts = await call('GET', '/debts')
-    assert.equal(debts.body.data.find((d) => d.id === 2).product_name, 'Minyak Goreng 1 L')
+    assert.equal(debts.body.data.find((d) => d.id === 2).items_summary, 'Minyak Goreng 1 L')
     const outs = await call('GET', '/stock-outs')
     assert.equal(outs.body.data[0].product_name, 'Minyak Goreng 1 L')
     assert.equal(outs.body.data[0].product_id, null)
+  })
+})
+
+describe('Notifikasi lonceng (GET /api/notifications)', () => {
+  const types = (body) => body.data.items.map((i) => i.type)
+
+  test('seed: lewat tempo, lalu stok menipis; format item lengkap', async () => {
+    const { status, body } = await call('GET', '/notifications')
+    assert.equal(status, 200)
+    assert.equal(body.data.count, body.data.items.length)
+    // seed: kasbon 3 (Mbak Dewi) lewat tempo; tidak ada yang jatuh tempo hari ini/besok
+    assert.deepEqual(types(body), ['overdue', 'low_stock', 'low_stock', 'low_stock'])
+    assert.equal(body.data.items[0].title, 'Mbak Dewi')
+    assert.equal(body.data.items[0].link, '/kasbon?status=lewat-tempo')
+    const kopi = body.data.items.find((i) => i.title === 'Kopi Kapal Api')
+    assert.deepEqual(
+      { type: kopi.type, message: kopi.message, link: kopi.link },
+      { type: 'low_stock', message: 'Sisa 4 Sachet (batas 10)', link: '/barang?filter=stok-menipis' }
+    )
+  })
+
+  test('jatuh tempo hari ini / besok -> due_soon, diurutkan di antara overdue dan low_stock', async () => {
+    await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 3, quantity: 1 }], date: today(), due_date: today() })
+    await call('POST', '/debts', { customer_id: 2, items: [{ product_id: 3, quantity: 1 }], date: today(), due_date: daysAgo(-1) })
+    await call('POST', '/debts', { customer_id: 4, items: [{ product_id: 3, quantity: 1 }], date: today(), due_date: daysAgo(-2) })
+    const { body } = await call('GET', '/notifications')
+    assert.deepEqual(types(body).slice(0, 3), ['overdue', 'due_soon', 'due_soon'])
+    assert.match(body.data.items[1].message, /hari ini$/)
+    assert.match(body.data.items[2].message, /besok$/)
+  })
+
+  test('kriteria 2: barang masuk Kopi sampai di atas batas -> notifikasi Kopi hilang', async () => {
+    await call('POST', '/stock-entries', { product_id: 4, supplier_id: 1, quantity: 10, buy_price: 1500 })
+    const { body } = await call('GET', '/notifications')
+    assert.equal(body.data.items.some((i) => i.title === 'Kopi Kapal Api'), false)
+  })
+
+  test('kriteria 3: tandai lunas kasbon lewat tempo -> notifikasinya hilang', async () => {
+    await call('PATCH', '/debts/3/pay')
+    const { body } = await call('GET', '/notifications')
+    assert.equal(body.data.items.some((i) => i.type === 'overdue'), false)
+  })
+
+  test('GET /products?low_stock=true hanya barang stok menipis', async () => {
+    const { body } = await call('GET', '/products?low_stock=true')
+    assert.deepEqual(body.data.map((p) => p.id), [2, 4, 7])
   })
 })
