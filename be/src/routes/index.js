@@ -1,0 +1,50 @@
+// Peta seluruh endpoint API (di-mount di /api oleh app.js).
+const { Router } = require('express')
+
+const dashboard = require('../controllers/dashboard.controller')
+const category = require('../controllers/category.controller')
+const product = require('../controllers/product.controller')
+const supplier = require('../controllers/supplier.controller')
+const customer = require('../controllers/customer.controller')
+const stockEntry = require('../controllers/stockEntry.controller')
+const stockOut = require('../controllers/stockOut.controller')
+const debt = require('../controllers/debt.controller')
+
+const router = Router()
+
+// Daftarkan LIST, CREATE, DETAIL, UPDATE, DELETE untuk satu resource
+function crud(path, controller) {
+  router.get(path, controller.list)
+  router.post(path, controller.create)
+  router.get(`${path}/:id`, controller.detail)
+  router.put(`${path}/:id`, controller.update)
+  router.delete(`${path}/:id`, controller.remove)
+}
+
+router.get('/health', (req, res) => {
+  res.json({ success: true, data: { status: 'ok', time: new Date().toISOString() }, meta: null })
+})
+
+router.get('/dashboard', dashboard.summary)
+
+crud('/categories', category)
+crud('/products', product)
+
+crud('/suppliers', supplier)
+router.get('/suppliers/:id/history', supplier.historyById)
+router.get('/supplier-history', supplier.historyAll)
+
+crud('/customers', customer)
+router.get('/customers/:id/debts', customer.debts)
+
+router.get('/stock-entries', stockEntry.list)
+router.post('/stock-entries', stockEntry.create)
+
+router.get('/stock-outs', stockOut.list)
+router.post('/stock-outs', stockOut.create)
+
+router.get('/debts', debt.list)
+router.post('/debts', debt.create)
+router.patch('/debts/:id/pay', debt.pay)
+
+module.exports = router
