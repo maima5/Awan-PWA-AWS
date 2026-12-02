@@ -1,0 +1,16 @@
+// Error dengan kode HTTP. Dilempar dari controller/validator,
+// lalu diubah menjadi response gagal oleh middleware errorHandler.
+class HttpError extends Error {
+  constructor(status, message, field = null) {
+    super(message)
+    this.status = status
+    this.field = field
+  }
+}
+
+module.exports = {
+  HttpError,
+  badRequest: (message, field = null) => new HttpError(400, message, field),
+  notFound: (message, field = null) => new HttpError(404, message, field),
+  conflict: (message, field = null) => new HttpError(409, message, field)
+}

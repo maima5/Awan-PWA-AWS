@@ -1,0 +1,26 @@
+// Express app (tanpa app.listen) supaya bisa dipakai di server lokal/EC2 (server.js)
+// maupun di AWS Lambda (lambda.js).
+require('dotenv').config({ quiet: true })
+const express = require('express')
+const cors = require('cors')
+
+const apiRoutes = require('./routes')
+const errorHandler = require('./middleware/errorHandler')
+const { fail } = require('./utils/response')
+
+const app = express()
+
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:4173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean)
+
+app.use(cors({ origin: allowedOrigins }))
+app.use(express.json())
+
+app.use('/api', apiRoutes)
+
+app.use((req, res) => fail(res, 404, 'Endpoint tidak ditemukan'))
+app.use(errorHandler)
+
+module.exports = app
