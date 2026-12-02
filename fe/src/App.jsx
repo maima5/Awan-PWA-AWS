@@ -7,10 +7,13 @@ import Kategori from './pages/Kategori.jsx'
 import Pemasok from './pages/Pemasok.jsx'
 import Pelanggan from './pages/Pelanggan.jsx'
 import BarangMasuk from './pages/BarangMasuk.jsx'
+import BarangKeluar from './pages/BarangKeluar.jsx'
+import Kasbon from './pages/Kasbon.jsx'
+import RiwayatPemasok from './pages/RiwayatPemasok.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 // Satu layout (Sidebar) untuk semua halaman. Rute mengikuti menu sidebar:
-// /dashboard, /barang, /kategori, /pemasok, /pelanggan, /barang-masuk, /barang-keluar, /kasbon
+// /dashboard, /barang, /kategori, /pemasok, /pelanggan, /barang-masuk, /barang-keluar, /kasbon, /riwayat-pemasok
 export default function App() {
   return (
     <NavProvider>
@@ -26,6 +29,9 @@ export default function App() {
             <Route path="/pemasok" element={<Pemasok />} />
             <Route path="/pelanggan" element={<Pelanggan />} />
             <Route path="/barang-masuk" element={<BarangMasuk />} />
+            <Route path="/barang-keluar" element={<BarangKeluar />} />
+            <Route path="/kasbon" element={<Kasbon />} />
+            <Route path="/riwayat-pemasok" element={<RiwayatPemasok />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>

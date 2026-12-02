@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import AppLayout from '../components/AppLayout.jsx'
 import { IconTruck, IconHistory, IconPlus, IconEdit, IconTrash } from '../components/Icons.jsx'
 import SupplierFormModal from './pemasok/SupplierFormModal.jsx'
 import DeleteSupplierModal from './pemasok/DeleteSupplierModal.jsx'
-import SupplierHistoryModal from './pemasok/SupplierHistoryModal.jsx'
 import { getSuppliers, getApiError } from '../services/supplierService.js'
 import './Pemasok.css'
 
 export default function Pemasok() {
-  const [searchParams, setSearchParams] = useSearchParams()
   const [suppliers, setSuppliers] = useState([])
   const [meta, setMeta] = useState({ page: 1, per_page: 8, total: 0, total_pages: 1 })
   const [page, setPage] = useState(1)
@@ -17,10 +15,8 @@ export default function Pemasok() {
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
 
-  // modal: null | { type: 'form' | 'delete' | 'history', supplier }
-  const [modal, setModal] = useState(
-    searchParams.get('riwayat') === 'semua' ? { type: 'history', supplier: null } : null
-  )
+  // modal: null | { type: 'form' | 'delete', supplier }
+  const [modal, setModal] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -40,21 +36,13 @@ export default function Pemasok() {
 
   useEffect(() => { load() }, [load])
 
-  // Sinkronkan modal "semua riwayat" ketika menu sidebar diklik
-  useEffect(() => {
-    if (searchParams.get('riwayat') === 'semua') setModal({ type: 'history', supplier: null })
-  }, [searchParams])
-
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(''), 3000)
     return () => clearTimeout(t)
   }, [toast])
 
-  const closeModal = () => {
-    setModal(null)
-    if (searchParams.has('riwayat')) setSearchParams({})
-  }
+  const closeModal = () => setModal(null)
   const afterChange = (msg) => { setToast(msg); setModal(null); load() }
 
   const offset = (meta.page - 1) * meta.per_page
@@ -71,9 +59,9 @@ export default function Pemasok() {
       <section className="pm-card">
         <div className="pm-card-head">
           <h3><IconTruck size={18} /> Pemasok Warung Kita</h3>
-          <button className="pm-btn outline sm" onClick={() => setModal({ type: 'history', supplier: null })}>
+          <Link className="pm-btn outline sm" to="/riwayat-pemasok">
             <IconHistory size={14} /> Semua Riwayat
-          </button>
+          </Link>
         </div>
 
         {error && <p className="pm-alert" style={{ margin: 16 }}>{error}</p>}
@@ -96,9 +84,9 @@ export default function Pemasok() {
                   <td className="pm-muted">{s.address}</td>
                   <td>
                     <div className="pm-actions">
-                      <button className="pm-btn outline xs" onClick={() => setModal({ type: 'history', supplier: s })}>
+                      <Link className="pm-btn outline xs" to={`/riwayat-pemasok?supplier_id=${s.id}`}>
                         <IconHistory size={13} /> Lihat Riwayat
-                      </button>
+                      </Link>
                       <button className="pm-icon-btn edit" aria-label={`Edit ${s.name}`} onClick={() => setModal({ type: 'form', supplier: s })}>
                         <IconEdit size={16} />
                       </button>
@@ -127,7 +115,6 @@ export default function Pemasok() {
 
       {modal?.type === 'form' && <SupplierFormModal supplier={modal.supplier} onClose={closeModal} onSaved={afterChange} />}
       {modal?.type === 'delete' && <DeleteSupplierModal supplier={modal.supplier} onClose={closeModal} onDeleted={afterChange} />}
-      {modal?.type === 'history' && <SupplierHistoryModal supplier={modal.supplier} onClose={closeModal} />}
       {toast && <div className="pm-toast">{toast}</div>}
     </AppLayout>
   )
