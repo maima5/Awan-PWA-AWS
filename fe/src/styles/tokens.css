@@ -1,0 +1,264 @@
+/* =====================================================================
+   DESIGN TOKENS — satu-satunya tempat nilai warna (hex), ukuran, spacing,
+   radius, dan font didefinisikan. File CSS lain WAJIB memakai var(--...).
+
+   Palet yang boleh dipakai: stone, orange, red, green (+ putih).
+   DILARANG: biru, ungu, slate, gray, zinc, gradient, glow, hitam pekat.
+
+   Mode malam: nilai token ditimpa di [data-theme="dark"] pada <html>.
+   Komponen tidak boleh punya kondisi warna sendiri.
+   File ini juga di-link langsung dari index.html supaya latar halaman
+   sudah benar sebelum JavaScript berjalan (tanpa kedipan putih).
+   ===================================================================== */
+
+:root {
+  /* ---------- Palet dasar (Tailwind) ---------- */
+  --stone-50: #fafaf9;
+  --stone-100: #f5f5f4;
+  --stone-200: #e7e5e4;
+  --stone-300: #d6d3d1;
+  --stone-400: #a8a29e;
+  --stone-500: #78716c;
+  --stone-600: #57534e;
+  --stone-700: #44403c;
+  --stone-800: #292524;
+  --stone-900: #1c1917;
+  --stone-950: #0c0a09;
+
+  --orange-50: #fff7ed;
+  --orange-100: #ffedd5;
+  --orange-200: #fed7aa;
+  --orange-300: #fdba74;
+  --orange-500: #f97316;
+  --orange-600: #ea580c;
+  --orange-700: #c2410c;
+  --orange-900: #7c2d12;
+  --orange-950: #431407;
+
+  --red-50: #fef2f2;
+  --red-200: #fecaca;
+  --red-300: #fca5a5;
+  --red-600: #dc2626;
+  --red-700: #b91c1c;
+  --red-900: #7f1d1d;
+  --red-950: #450a0a;
+
+  --green-50: #f0fdf4;
+  --green-200: #bbf7d0;
+  --green-300: #86efac;
+  --green-600: #16a34a;
+  --green-700: #15803d;
+  --green-900: #14532d;
+  --green-950: #052e16;
+
+  --white: #ffffff;
+
+  /* Versi transparan (dipakai mode malam & overlay) */
+  --orange-950-40: rgb(67 20 7 / 0.4);
+  --red-950-40: rgb(69 10 10 / 0.4);
+  --green-950-40: rgb(5 46 22 / 0.4);
+  --stone-900-10: rgb(28 25 23 / 0.1);
+  --stone-900-45: rgb(28 25 23 / 0.45);
+  --stone-950-70: rgb(12 10 9 / 0.7);
+
+  /* ---------- Warna semantik: MODE TERANG ---------- */
+  color-scheme: light;
+  --bg-page: var(--stone-100);
+  --bg-sidebar: var(--stone-50);
+  --bg-card: var(--white);
+  --bg-subtle: var(--stone-50);
+  --bg-input: var(--white);
+  --bg-table-head: var(--stone-100);
+  --border: var(--stone-200);
+  --border-strong: var(--stone-300);
+  --divider: var(--stone-200);
+
+  --text: var(--stone-900);
+  --text-muted: var(--stone-500);
+  /* Teks sekunder di atas latar stone-100 (subjudul halaman, header tabel):
+     stone-500 hanya 4.40:1, jadi dinaikkan satu tingkat agar >= 4.5:1 */
+  --text-muted-page: var(--stone-600);
+  --text-label: var(--stone-700);
+  --text-title: var(--orange-950);
+  --text-heading: var(--stone-900);
+  --table-head-text: var(--stone-600); /* stone-500 di stone-100 = 4.40:1 -> naik satu tingkat */
+
+  --primary: var(--orange-600);
+  --primary-hover: var(--orange-700);
+  --on-primary: var(--white);
+  --primary-soft: var(--orange-50);
+  --primary-soft-border: var(--orange-200);
+  --primary-text: var(--orange-700);
+  --brand-icon: var(--orange-600);
+
+  --focus-border: var(--orange-500);
+  --focus-ring: var(--orange-100);
+
+  --secondary-bg: var(--white);
+  --secondary-border: var(--stone-300);
+  --secondary-text: var(--stone-700);
+  --secondary-hover: var(--stone-50);
+
+  --warn-text: var(--orange-700);
+  --warn-bg: var(--orange-50);
+  --warn-border: var(--orange-200);
+
+  --danger-text: var(--red-700); /* red-600 di red-50 = 4.41:1 -> naik satu tingkat */
+  --danger-bg: var(--red-50);
+  --danger-border: var(--red-200);
+  --danger-solid: var(--red-600);
+  --on-danger: var(--white);
+
+  --success-text: var(--green-700);
+  --success-bg: var(--green-50);
+  --success-border: var(--green-200);
+  --success-icon: var(--green-600);
+  --success-bg-solid: var(--green-50);
+  --danger-bg-solid: var(--red-50);
+
+  --neutral-bg: var(--stone-100);
+  --neutral-text: var(--stone-600);
+
+  --sidebar-active-bg: var(--orange-50);
+  --sidebar-active-text: var(--orange-700);
+  --sidebar-active-bar: var(--orange-600);
+
+  --spinner: var(--stone-400);
+  --spinner-track: var(--stone-200);
+  --overlay: var(--stone-900-45);
+  --shadow-pop: 0 4px 12px var(--stone-900-10);
+  --shadow-modal: 0 8px 24px var(--stone-900-10);
+
+  /* ---------- Tipografi (Poppins) ---------- */
+  --font: 'Poppins', system-ui, sans-serif;
+  --fs-title: 24px;       /* judul halaman */
+  --fs-modal-title: 18px; /* judul modal */
+  --fs-card-title: 16px;  /* judul kartu / bagian */
+  --fs-stat: 28px;        /* angka statistik, total kasbon */
+  --fs-body: 15px;        /* teks isi & isi tabel */
+  --fs-label: 14px;       /* label form */
+  --fs-small: 13px;       /* tanggal, keterangan, tombol aksi tabel */
+  --fs-th: 12px;          /* header tabel */
+  --fs-badge: 12px;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --lh: 1.5;
+  --ls-th: 0.04em;
+
+  /* ---------- Spacing (hanya 4, 8, 12, 16, 24, 32) ---------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* ---------- Radius (hanya 8 dan 12) ---------- */
+  --r-control: 8px; /* tombol, input, badge */
+  --r-card: 12px;   /* kartu, modal */
+  --r-round: 50%;   /* lingkaran (spinner, ikon status) */
+
+  /* ---------- Garis ---------- */
+  --bw: 1px;
+  --bw-thick: 2px;  /* garis bawah tab aktif, ring fokus */
+  --bw-bar: 3px;    /* garis kiri menu aktif */
+
+  /* ---------- Tinggi ---------- */
+  --h-control: 44px; /* input & tombol utama */
+  --h-toggle: 40px;  /* tombol mode malam, lonceng */
+  --h-action: 32px;  /* tombol aksi di tabel, pager */
+  --h-row: 56px;     /* baris tabel */
+  --h-row-badge: 64px;
+  --h-topbar: 64px;
+
+  /* ---------- Lebar tata letak ---------- */
+  --w-sidebar: 208px;
+  --w-modal-sm: 440px;
+  --w-modal-md: 560px;
+  --w-modal-lg: 760px;
+  --w-popover: 256px;
+  --w-search: 320px;
+  --w-stepper-max: 160px;
+  --w-status-col: 128px;
+  --w-badge-sm: 120px;  /* badge kolom status, jumlah, stok menipis */
+  --w-badge-md: 140px;  /* badge berisi nominal Rupiah */
+  --w-slot-pay: 136px;  /* slot tombol "Tandai Lunas" (tetap ada walau kosong) */
+  --w-form-narrow: 880px;
+  --h-dropdown-max: 320px;
+  --size-avatar: 32px;
+  --size-status-icon: 64px;
+}
+
+/* =====================================================================
+   MODE MALAM — palet sama, tingkat dibalik. Tidak ada bayangan.
+   ===================================================================== */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-page: var(--stone-950);
+  --bg-sidebar: var(--stone-900);
+  --bg-card: var(--stone-900);
+  --bg-subtle: var(--stone-800);
+  --bg-input: var(--stone-950);
+  --bg-table-head: var(--stone-800);
+  --border: var(--stone-800);
+  --border-strong: var(--stone-700);
+  --divider: var(--stone-800);
+
+  --text: var(--stone-100);
+  --text-muted: var(--stone-400);
+  --text-muted-page: var(--stone-400);
+  --text-label: var(--stone-300);
+  --text-title: var(--orange-100);
+  --text-heading: var(--stone-100);
+  --table-head-text: var(--stone-400);
+
+  --primary: var(--orange-600);
+  --primary-hover: var(--orange-700);
+  --on-primary: var(--white);
+  --primary-soft: var(--orange-950-40);
+  --primary-soft-border: var(--orange-900);
+  --primary-text: var(--orange-300);
+  --brand-icon: var(--orange-500);
+
+  --focus-border: var(--orange-500);
+  --focus-ring: var(--orange-950);
+
+  --secondary-bg: var(--stone-900);
+  --secondary-border: var(--stone-700);
+  --secondary-text: var(--stone-200);
+  --secondary-hover: var(--stone-800);
+
+  --warn-text: var(--orange-300);
+  --warn-bg: var(--orange-950-40);
+  --warn-border: var(--orange-900);
+
+  --danger-text: var(--red-300);
+  --danger-bg: var(--red-950-40);
+  --danger-border: var(--red-900);
+  --danger-solid: var(--red-600);
+
+  --success-text: var(--green-300);
+  --success-bg: var(--green-950-40);
+  --success-border: var(--green-900);
+  --success-icon: var(--green-300);
+  --success-bg-solid: var(--green-950);
+  --danger-bg-solid: var(--red-950);
+
+  --neutral-bg: var(--stone-800);
+  --neutral-text: var(--stone-300);
+
+  --sidebar-active-bg: var(--orange-950-40);
+  --sidebar-active-text: var(--orange-300);
+  --sidebar-active-bar: var(--orange-500);
+
+  --spinner: var(--stone-500);
+  --spinner-track: var(--stone-800);
+  --overlay: var(--stone-950-70);
+  --shadow-pop: none;
+  --shadow-modal: none;
+}
+
+/* Latar & teks dasar langsung dari token (dipakai juga sebelum JS jalan) */
+html { background: var(--bg-page); color: var(--text); }

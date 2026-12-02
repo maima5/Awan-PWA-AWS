@@ -9,6 +9,7 @@ const customer = require('../controllers/customer.controller')
 const stockEntry = require('../controllers/stockEntry.controller')
 const stockOut = require('../controllers/stockOut.controller')
 const debt = require('../controllers/debt.controller')
+const notification = require('../controllers/notification.controller')
 
 const router = Router()
 
@@ -26,6 +27,7 @@ router.get('/health', (req, res) => {
 })
 
 router.get('/dashboard', dashboard.summary)
+router.get('/notifications', notification.list) // isi lonceng di semua halaman
 
 crud('/categories', category)
 crud('/products', product)

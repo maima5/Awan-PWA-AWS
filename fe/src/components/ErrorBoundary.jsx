@@ -1,4 +1,5 @@
 import { Component } from 'react'
+import Button from './ui/Button.jsx'
 
 // Mencegah layar putih kosong: error render tampil sebagai pesan yang bisa dibaca.
 export default class ErrorBoundary extends Component {
@@ -12,14 +13,10 @@ export default class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children
     return (
       <div className="content">
-        <div className="card empty" role="alert">
+        <div className="card empty-state" role="alert">
           <p>Terjadi kesalahan saat menampilkan halaman.</p>
-          <pre style={{ marginTop: 8, fontSize: 10, whiteSpace: 'pre-wrap' }}>
-            {String(this.state.error.message || this.state.error)}
-          </pre>
-          <button className="link-btn" onClick={() => window.location.reload()}>
-            Muat ulang
-          </button>
+          <p className="small">{String(this.state.error.message || this.state.error)}</p>
+          <Button variant="link" onClick={() => window.location.reload()}>Muat ulang</Button>
         </div>
       </div>
     )

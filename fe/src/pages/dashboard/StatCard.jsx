@@ -1,13 +1,16 @@
-// Kartu angka ringkasan di dashboard
-export default function StatCard({ label, icon: Icon, tone, value, hint }) {
+import { Card, ICON_MD } from '../../components/ui/index.js'
+
+// Kartu angka ringkasan, rata kiri: label kecil, lalu ikon + angka, lalu keterangan.
+// tone: 'brand' (oranye) | 'success' (hijau)
+export default function StatCard({ label, icon: Icon, tone = 'brand', value, hint }) {
   return (
-    <article className="card stat">
-      <span className="label">{label}</span>
-      <div className="stat-body">
-        <Icon size={16} className={`ico ${tone}`} />
-        <span className="value">{value}</span>
+    <Card as="article" className="stat">
+      <span className="stat-label">{label}</span>
+      <div className="stat-main">
+        <Icon size={ICON_MD} className={`tone-${tone}`} aria-hidden="true" />
+        <span className="stat-value">{value}</span>
       </div>
-      <span className="hint">{hint}</span>
-    </article>
+      <span className="stat-hint">{hint}</span>
+    </Card>
   )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import Modal from '../../components/Modal.jsx'
+import { Trash2, X } from 'lucide-react'
+import { Button, Modal, ModalActions } from '../../components/ui/index.js'
 import { deleteStockOut, getApiError } from '../../services/stockOutService.js'
 import { tanggal } from '../../utils/format.js'
 
@@ -22,16 +23,16 @@ export default function DeleteStockOutModal({ entry, onClose, onDeleted }) {
   }
 
   return (
-    <Modal title="Hapus Barang Keluar" onClose={onClose}>
-      <p className="pm-text">
+    <Modal title="Hapus barang keluar?" onClose={onClose} size="sm">
+      <p className="modal-text">
         Hapus catatan <strong>{entry.product_name} -{entry.quantity} {entry.unit}</strong> ({tanggal(entry.date)})?
         Stok {entry.product_name} akan bertambah kembali {entry.quantity} {entry.unit}.
       </p>
-      {error && <p className="pm-alert">{error.message}</p>}
-      <div className="pm-modal-actions">
-        <button className="pm-btn ghost" onClick={onClose}>Batal</button>
-        <button className="pm-btn danger" onClick={remove} disabled={deleting}>{deleting ? 'Menghapus...' : 'Hapus'}</button>
-      </div>
+      {error && <p className="alert">{error.message}</p>}
+      <ModalActions>
+        <Button icon={X} onClick={onClose}>Batal</Button>
+        <Button variant="danger" icon={Trash2} onClick={remove} disabled={deleting}>{deleting ? 'Menghapus...' : 'Hapus'}</Button>
+      </ModalActions>
     </Modal>
   )
 }

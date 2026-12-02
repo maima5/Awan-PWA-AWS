@@ -86,13 +86,24 @@ function debtCustomerName(debt) {
   return nameOf(db.customers, debt.customer_id) ?? debt.customer_name ?? null
 }
 
+// Ringkasan nama barang nota: "Minyak Goreng, Kopi +1 lainnya"
+function itemsSummary(items = [], shown = 2) {
+  const names = items.map((i) => i.product_name)
+  if (names.length <= shown) return names.join(', ')
+  return `${names.slice(0, shown).join(', ')} +${names.length - shown} lainnya`
+}
+
+// Satu kasbon = satu nota berisi beberapa barang (items).
+// Nama, satuan, dan harga item adalah salinan saat kasbon dicatat (tidak ikut berubah).
 function debtView(debt) {
-  const product = byId(db.products, debt.product_id)
+  const items = (debt.items ?? []).map((i) => ({ ...i }))
   return {
     ...debt,
+    items,
+    item_count: items.length,
+    total_quantity: sum(items, (i) => i.quantity),
+    items_summary: itemsSummary(items),
     customer_name: debtCustomerName(debt),
-    product_name: product?.name ?? debt.product_name ?? null,
-    unit: product?.unit ?? null,
     display_status: displayStatus(debt)
   }
 }
@@ -109,5 +120,6 @@ module.exports = {
   stockEntryView,
   stockOutView,
   debtCustomerName,
+  itemsSummary,
   debtView
 }

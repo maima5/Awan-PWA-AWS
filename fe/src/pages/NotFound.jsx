@@ -1,15 +1,13 @@
 import { Link } from 'react-router-dom'
-import { Topbar } from '../components/Navbar.jsx'
+import AppLayout from '../components/AppLayout.jsx'
+import { Card } from '../components/ui/index.js'
 
 export default function NotFound() {
   return (
-    <>
-      <Topbar title="Halaman tidak ditemukan" />
-      <div className="content">
-        <div className="card empty">
-          Halaman ini belum tersedia. <Link to="/">Kembali ke Dashboard</Link>
-        </div>
-      </div>
-    </>
+    <AppLayout title="Halaman tidak ditemukan">
+      <Card className="empty-state">
+        Halaman ini belum tersedia. <Link className="btn btn--link" to="/">Kembali ke Dashboard</Link>
+      </Card>
+    </AppLayout>
   )
 }

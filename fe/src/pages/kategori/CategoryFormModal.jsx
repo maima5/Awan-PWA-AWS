@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import Modal from '../../components/Modal.jsx'
+import { Save, X } from 'lucide-react'
+import { Button, Field, Input, Modal, ModalActions } from '../../components/ui/index.js'
 import { createCategory, updateCategory, getErrorMessage } from '../../services/categoryService.js'
 
 // category = null -> tambah; category = {...} -> ubah
@@ -32,26 +33,22 @@ export default function CategoryFormModal({ category, existingNames, onClose, on
   }
 
   return (
-    <Modal title={editing ? 'Ubah Kategori' : 'Tambah Kategori'} onClose={onClose} width={440}>
+    <Modal title={editing ? 'Edit Kategori' : 'Tambah Kategori'} onClose={onClose} size="sm">
       <form className="form" onSubmit={submit} noValidate>
-        <div className="field">
-          <label htmlFor="c-name">Nama Kategori</label>
-          <input
+        <Field label="Nama Kategori" htmlFor="c-name" error={error}>
+          <Input
             id="c-name"
             autoFocus
             placeholder="Contoh: Makanan"
             value={name}
             onChange={(e) => { setName(e.target.value); setError('') }}
-            aria-invalid={!!error}
+            invalid={!!error}
           />
-          {error && <span className="field-error" role="alert">{error}</span>}
-        </div>
-        <div className="form-actions">
-          <button type="button" className="btn" onClick={onClose}>Batal</button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? 'Menyimpan…' : 'Simpan'}
-          </button>
-        </div>
+        </Field>
+        <ModalActions>
+          <Button icon={X} onClick={onClose}>Batal</Button>
+          <Button type="submit" variant="primary" icon={Save} disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</Button>
+        </ModalActions>
       </form>
     </Modal>
   )

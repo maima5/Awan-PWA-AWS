@@ -9,3 +9,10 @@ const jakartaDate = new Intl.DateTimeFormat('en-CA', {
 })
 
 export const todayISO = () => jakartaDate.format(new Date())
+
+// '2026-12-03' + 7 -> '2026-12-10' (hitung di UTC supaya tidak bergeser zona waktu)
+export const addDaysISO = (iso, days) => {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}

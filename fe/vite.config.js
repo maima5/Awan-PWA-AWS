@@ -13,8 +13,8 @@ export default defineConfig({
         short_name: 'Warung Kita',
         description: 'Dashboard stok dan kasbon warung',
         lang: 'id',
-        theme_color: '#e8590c',
-        background_color: '#f5f5f3',
+        theme_color: '#ea580c', // = --orange-600 (manifest tidak bisa membaca CSS variable)
+        background_color: '#f5f5f4', // = --stone-100
         display: 'standalone',
         start_url: '/',
         icons: [

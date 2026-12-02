@@ -3,12 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#e8590c" />
+    <!-- theme-color & manifest tidak bisa membaca CSS variable: nilainya = --orange-600 di tokens.css -->
+    <meta name="theme-color" content="#ea580c" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Token warna dimuat lebih dulu supaya latar langsung benar (tanpa kedipan putih) -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <!-- Pasang tema tersimpan SEBELUM aplikasi tampil. Default terang; gagal baca = terang. -->
+    <script>
+      (function () {
+        var theme = 'light'
+        try { if (localStorage.getItem('warung-theme') === 'dark') theme = 'dark' } catch (e) {}
+        document.documentElement.setAttribute('data-theme', theme)
+      })()
+    </script>
     <title>Warung Kita</title>
   </head>
   <body>

@@ -5,7 +5,7 @@ const { fail } = require('../utils/response')
 // eslint-disable-next-line no-unused-vars
 module.exports = function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
-    return fail(res, err.status, err.message, err.field, err.code)
+    return fail(res, err.status, err.message, err.field, err.code, err.items)
   }
   // Error dari express.json()
   if (err.type === 'entity.parse.failed') {

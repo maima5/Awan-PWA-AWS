@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import Modal from '../../components/Modal.jsx'
+import { Save, X } from 'lucide-react'
+import { Button, Field, Input, Modal, ModalActions, MoneyInput, Note, Select, Stepper } from '../../components/ui/index.js'
 import { createProduct, updateProduct, getApiError } from '../../services/productService.js'
 
-const FIELDS = ['name', 'category_id', 'unit', 'price', 'stock', 'min_stock']
+const FIELDS = ['name', 'category_id', 'unit', 'price', 'min_stock']
 
-// product = null -> mode tambah; product = {...} -> mode ubah
+// product = null -> mode tambah; product = {...} -> mode ubah.
+// Stok TIDAK diisi di sini: barang baru stok 0, stok bertambah lewat Barang Masuk.
+// onSaved(pesan, barangYangDisimpan, apakahBaru)
 export default function ProductFormModal({ product, categories, onClose, onSaved }) {
   const editing = Boolean(product)
   const [form, setForm] = useState({
@@ -12,30 +15,26 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
     category_id: String(product?.category_id ?? categories[0]?.id ?? ''),
     unit: product?.unit ?? '',
     price: product ? String(product.price) : '',
-    stock: product ? String(product.stock) : '',
-    min_stock: product ? String(product.min_stock) : ''
+    min_stock: product ? String(product.min_stock) : '10'
   })
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [serverError, setServerError] = useState('')
 
-  const set = (k) => (e) => {
-    setForm((f) => ({ ...f, [k]: e.target.value }))
+  const setValue = (k, v) => {
+    setForm((f) => ({ ...f, [k]: v }))
     if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }))
   }
+  const set = (k) => (e) => setValue(k, e.target.value)
 
   // Validasi ringan di browser. Aturan lengkap tetap dicek backend.
   function validate() {
     const e = {}
-    if (!form.name.trim()) e.name = 'Nama barang wajib diisi.'
-    if (!form.category_id) e.category_id = 'Pilih kategori.'
-    if (!form.unit.trim()) e.unit = 'Satuan wajib diisi.'
-    const rules = [['price', 'Harga', 1], ['min_stock', 'Stok minimum', 0]]
-    if (!editing) rules.push(['stock', 'Stok', 0])
-    for (const [k, label, min] of rules) {
-      const n = Number(form[k])
-      if (form[k] === '' || !Number.isInteger(n) || n < min) e[k] = `${label} harus bilangan bulat minimal ${min}.`
-    }
+    if (!form.name.trim()) e.name = 'Tulis nama barangnya, mis. "Tepung Terigu 1 kg".'
+    if (!form.category_id) e.category_id = 'Pilih kategori barang.'
+    if (!form.unit.trim()) e.unit = 'Tulis satuannya, mis. Bungkus, Botol, atau Karung.'
+    if (!(Number(form.price) >= 1)) e.price = 'Isi harga jual, mis. 18.500.'
+    if (form.min_stock === '' || !(Number(form.min_stock) >= 0)) e.min_stock = 'Isi stok minimum (boleh 0).'
     return e
   }
 
@@ -50,20 +49,16 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
       category_id: Number(form.category_id),
       unit: form.unit.trim(),
       price: Number(form.price),
-      min_stock: Number(form.min_stock),
-      // Stok hanya dikirim saat tambah. Saat edit, stok berubah lewat Barang Masuk / Keluar.
-      ...(editing ? {} : { stock: Number(form.stock) })
+      min_stock: Number(form.min_stock)
     }
 
     setSaving(true)
     setServerError('')
     try {
-      if (editing) await updateProduct(product.id, payload)
-      else await createProduct(payload)
-      onSaved(editing ? `Barang ${payload.name} diperbarui.` : `Barang ${payload.name} ditambahkan.`)
+      const r = editing ? await updateProduct(product.id, payload) : await createProduct(payload)
+      onSaved(editing ? `Berhasil disimpan. ${payload.name} diperbarui.` : 'Berhasil disimpan', r.data, !editing)
     } catch (err) {
-      const apiErr = getApiError(err, 'Barang belum bisa disimpan.')
-      // Tampilkan di bawah field yang salah kalau backend menyebutkan field-nya
+      const apiErr = getApiError(err, 'Barang belum bisa disimpan. Periksa isian lalu coba lagi.')
       if (FIELDS.includes(apiErr.field)) setErrors({ [apiErr.field]: apiErr.message })
       else setServerError(apiErr.message)
     } finally {
@@ -71,76 +66,48 @@ export default function ProductFormModal({ product, categories, onClose, onSaved
     }
   }
 
-  const err = (k) => errors[k] && <span className="field-error">{errors[k]}</span>
-
   return (
-    <Modal title={editing ? 'Ubah Barang' : 'Tambah Barang'} onClose={onClose}>
+    <Modal title={editing ? 'Edit Barang' : 'Tambah Barang'} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <div className="field">
-          <label htmlFor="f-name">Nama Barang</label>
-          <input id="f-name" autoFocus placeholder="Contoh: Tepung Terigu 1 kg" value={form.name} onChange={set('name')} aria-invalid={!!errors.name} />
-          {err('name')}
-        </div>
+        <Field label="Nama Barang" htmlFor="f-name" error={errors.name}>
+          <Input id="f-name" autoFocus placeholder="Contoh: Tepung Terigu 1 kg" value={form.name} onChange={set('name')} invalid={!!errors.name} />
+        </Field>
 
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="f-cat">Kategori</label>
-            <select id="f-cat" value={form.category_id} onChange={set('category_id')} aria-invalid={!!errors.category_id}>
+        <div className="form-grid">
+          <Field label="Kategori" htmlFor="f-cat" error={errors.category_id}>
+            <Select id="f-cat" value={form.category_id} onChange={set('category_id')} invalid={!!errors.category_id}>
               {categories.length === 0 && <option value="">Belum ada kategori</option>}
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-            {err('category_id')}
-          </div>
-          <div className="field">
-            <label htmlFor="f-unit">Satuan</label>
-            <input id="f-unit" placeholder="Pcs, bungkus, botol…" value={form.unit} onChange={set('unit')} aria-invalid={!!errors.unit} />
-            {err('unit')}
-          </div>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          </Field>
+          <Field label="Satuan" htmlFor="f-unit" error={errors.unit}>
+            <Input id="f-unit" placeholder="Bungkus, botol, karung…" value={form.unit} onChange={set('unit')} invalid={!!errors.unit} />
+          </Field>
+          <Field label="Harga Jual" htmlFor="f-price" error={errors.price}>
+            <MoneyInput id="f-price" value={form.price} onChange={(v) => setValue('price', v)} invalid={!!errors.price} />
+          </Field>
+          <Field label="Stok Minimum" htmlFor="f-min" error={errors.min_stock}>
+            <Stepper id="f-min" min={0} label="Stok minimum" value={form.min_stock} onChange={(v) => setValue('min_stock', v)} invalid={!!errors.min_stock} />
+          </Field>
         </div>
 
-        <div className="field">
-          <label htmlFor="f-price">Harga Jual</label>
-          <div className="input-prefix">
-            <span>Rp</span>
-            <input id="f-price" type="number" min="1" inputMode="numeric" placeholder="0" value={form.price} onChange={set('price')} aria-invalid={!!errors.price} />
-          </div>
-          {err('price')}
-        </div>
+        <Note>
+          {editing ? (
+            <p>
+              Stok sekarang: <strong>{product.stock} {product.unit}</strong>. Stok tidak diubah di sini.
+              Untuk menambah stok, catat di menu <strong>Barang Masuk</strong>.
+            </p>
+          ) : (
+            <p>Stok awal 0. Untuk menambah stok, catat di menu <strong>Barang Masuk</strong>.</p>
+          )}
+        </Note>
 
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="f-stock">{editing ? 'Stok Saat Ini' : 'Stok Awal'}</label>
-            <input
-              id="f-stock"
-              type="number"
-              min="0"
-              inputMode="numeric"
-              placeholder="0"
-              value={form.stock}
-              onChange={set('stock')}
-              disabled={editing}
-              aria-invalid={!!errors.stock}
-            />
-            {editing && <span className="field-hint">Ubah stok lewat Barang Masuk / Barang Keluar.</span>}
-            {err('stock')}
-          </div>
-          <div className="field">
-            <label htmlFor="f-min">Stok Minimum</label>
-            <input id="f-min" type="number" min="0" inputMode="numeric" placeholder="0" value={form.min_stock} onChange={set('min_stock')} aria-invalid={!!errors.min_stock} />
-            {err('min_stock')}
-          </div>
-        </div>
+        {serverError && <p className="alert" role="alert">{serverError}</p>}
 
-        {serverError && <p className="field-error" role="alert">{serverError}</p>}
-
-        <div className="form-actions">
-          <button type="button" className="btn" onClick={onClose}>Batal</button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? 'Menyimpan…' : 'Simpan'}
-          </button>
-        </div>
+        <ModalActions>
+          <Button icon={X} onClick={onClose}>Batal</Button>
+          <Button type="submit" variant="primary" icon={Save} disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</Button>
+        </ModalActions>
       </form>
     </Modal>
   )

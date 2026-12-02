@@ -1,11 +1,22 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Store, LayoutDashboard, Package, LayoutGrid, Truck, Users,
-  Download, Upload, Wallet, History, Bell, Menu
+  Download, Upload, Wallet, History, Bell, Menu, CheckCircle2, AlertCircle, Clock, PackageX
 } from 'lucide-react'
+import SidebarItem from './ui/SidebarItem.jsx'
+import ThemeToggle from './ui/ThemeToggle.jsx'
+import { ICON_MD, ICON_SM } from './ui/icons.js'
+import { useNotifications } from './Notifications.jsx'
 
-// Rute sama dengan branch fe-athaya (AppLayout) supaya menu tetap cocok setelah digabung
+// Ikon & warna per jenis notifikasi (warna lewat kelas CSS -> token)
+const NOTIF_KIND = {
+  overdue: { icon: AlertCircle, tone: 'danger', label: 'Lewat tempo' },
+  due_soon: { icon: Clock, tone: 'warn', label: 'Segera jatuh tempo' },
+  low_stock: { icon: PackageX, tone: 'warn', label: 'Stok menipis' }
+}
+
+// Label menu harus muat satu baris. Penjelasan tambahan cukup di subjudul halaman.
 const MENU = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/barang', label: 'Barang', icon: Package },
@@ -47,21 +58,12 @@ export function Sidebar() {
     <>
       <aside className={`sidebar${open ? ' open' : ''}`} id="sidebar">
         <div className="brand">
-          <Store size={18} />
+          <Store size={ICON_MD} />
           Warung Kita
         </div>
         <nav className="menu" aria-label="Menu utama">
           <p className="menu-label">MENU</p>
-          {MENU.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) => (isActive ? 'active' : '')}
-            >
-              <Icon size={15} />
-              {label}
-            </NavLink>
-          ))}
+          {MENU.map((m) => <SidebarItem key={m.to} {...m} />)}
         </nav>
         <div className="sidebar-user">
           <strong>Bu Santi</strong>
@@ -73,12 +75,12 @@ export function Sidebar() {
   )
 }
 
-/**
- * alertCount : jumlah barang stok menipis (low_stock_count)
- * lowStock   : daftar barang stok menipis (low_stock_products)
- */
-export function Topbar({ title, alertCount = 0, lowStock = [] }) {
+// Header halaman. Isi lonceng diambil dari NotificationsProvider (sama di semua halaman),
+// bukan dari halaman yang sedang dibuka.
+export function Topbar({ title }) {
   const { open, setOpen } = useContext(NavContext)
+  const { count, items } = useNotifications()
+  const navigate = useNavigate()
   const [show, setShow] = useState(false)
   const ref = useRef(null)
 
@@ -94,7 +96,10 @@ export function Topbar({ title, alertCount = 0, lowStock = [] }) {
     }
   }, [show])
 
-  const shown = lowStock.slice(0, 5)
+  const go = (link) => {
+    setShow(false)
+    navigate(link)
+  }
 
   return (
     <header className="topbar">
@@ -106,42 +111,52 @@ export function Topbar({ title, alertCount = 0, lowStock = [] }) {
           aria-controls="sidebar"
           onClick={() => setOpen(true)}
         >
-          <Menu size={14} />
+          <Menu size={ICON_MD} />
         </button>
         <h1>{title}</h1>
       </div>
 
       <div className="topbar-right">
+        <ThemeToggle />
         <div className="bell" ref={ref}>
           <button
             className="icon-btn"
             aria-haspopup="true"
             aria-expanded={show}
-            aria-label={alertCount > 0 ? `Notifikasi, ${alertCount} barang stok menipis` : 'Notifikasi'}
+            aria-label={count > 0 ? `Notifikasi, ${count} perlu diurus` : 'Notifikasi, semua aman'}
             onClick={() => setShow((v) => !v)}
           >
-            <Bell size={14} />
-            {alertCount > 0 && <span className="dot" />}
+            <Bell size={ICON_MD} />
+            {count > 0 && <span className="dot" />}
           </button>
 
           {show && (
-            <div className="popover" role="dialog" aria-label="Notifikasi">
-              {alertCount === 0 ? (
-                <p className="pop-empty">Belum ada notifikasi.</p>
+            <div className="popover notif" role="dialog" aria-label="Notifikasi">
+              {count === 0 ? (
+                <p className="notif-empty">
+                  <CheckCircle2 size={ICON_MD} aria-hidden="true" />
+                  Semua aman. Tidak ada yang perlu diurus sekarang.
+                </p>
               ) : (
                 <>
-                  <p className="pop-title">Stok menipis ({alertCount})</p>
+                  <p className="pop-title">Perlu diurus ({count})</p>
                   <ul>
-                    {shown.map((p) => (
-                      <li key={p.id}>
-                        <span>{p.name}</span>
-                        <b>{stockLabel(p)}</b>
-                      </li>
-                    ))}
+                    {items.map((n) => {
+                      const kind = NOTIF_KIND[n.type] ?? NOTIF_KIND.low_stock
+                      const Icon = kind.icon
+                      return (
+                        <li key={n.id ?? `${n.type}-${n.title}`}>
+                          <button type="button" className="notif-item" onClick={() => go(n.link)}>
+                            <Icon size={ICON_SM} className={`notif-icon notif-icon--${kind.tone}`} aria-label={kind.label} />
+                            <span>
+                              <strong>{n.title}</strong>
+                              <small>{n.message}</small>
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
                   </ul>
-                  {alertCount > shown.length && (
-                    <p className="pop-more">+{alertCount - shown.length} barang lainnya</p>
-                  )}
                 </>
               )}
             </div>

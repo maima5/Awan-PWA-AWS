@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import Modal from '../../components/Modal.jsx'
+import { Trash2, X, Check } from 'lucide-react'
+import { Button, Modal, ModalActions } from '../../components/ui/index.js'
 import { deleteCustomer, getApiError } from '../../services/customerService.js'
 import { rupiah } from '../../utils/format.js'
 
@@ -26,31 +27,29 @@ export default function DeleteCustomerModal({ customer, onClose, onDeleted }) {
 
   if (hasUnpaid) {
     return (
-      <Modal title="Pelanggan belum bisa dihapus" onClose={onClose}>
-        <p className="pm-text">
+      <Modal title="Pelanggan belum bisa dihapus" onClose={onClose} size="sm">
+        <p className="modal-text">
           <strong>{customer.name}</strong> masih punya kasbon belum lunas sebesar{' '}
           <strong>{rupiah(customer.unpaid_total)}</strong>. Lunasi kasbonnya dulu, lalu coba lagi.
         </p>
-        <div className="pm-modal-actions">
-          <button className="pm-btn ghost" onClick={onClose}>Mengerti</button>
-        </div>
+        <ModalActions>
+          <Button icon={Check} onClick={onClose}>Mengerti</Button>
+        </ModalActions>
       </Modal>
     )
   }
 
   return (
-    <Modal title="Hapus Pelanggan" onClose={onClose}>
-      <p className="pm-text">
+    <Modal title="Hapus pelanggan?" onClose={onClose} size="sm">
+      <p className="modal-text">
         Yakin ingin menghapus <strong>{customer.name}</strong>? Riwayat kasbon yang sudah lunas tetap
         tersimpan. Tindakan ini tidak bisa dibatalkan.
       </p>
-      {error && <p className="pm-alert">{error}</p>}
-      <div className="pm-modal-actions">
-        <button className="pm-btn ghost" onClick={onClose}>Batal</button>
-        <button className="pm-btn danger" onClick={confirm} disabled={deleting}>
-          {deleting ? 'Menghapus...' : 'Hapus'}
-        </button>
-      </div>
+      {error && <p className="alert">{error}</p>}
+      <ModalActions>
+        <Button icon={X} onClick={onClose}>Batal</Button>
+        <Button variant="danger" icon={Trash2} onClick={confirm} disabled={deleting}>{deleting ? 'Menghapus...' : 'Hapus'}</Button>
+      </ModalActions>
     </Modal>
   )
 }
