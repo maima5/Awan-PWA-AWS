@@ -51,7 +51,7 @@ exports.remove = (req, res) => {
   const supplier = findById(db.suppliers, req.params.id, 'Pemasok')
   const used = db.stock_entries.filter((e) => e.supplier_id === supplier.id).length
   if (used > 0) {
-    throw conflict(`Pemasok tidak bisa dihapus karena punya ${used} riwayat barang masuk`)
+    throw conflict(`Hapus atau ubah ${used} catatan barang masuk pemasok ini dulu`)
   }
   db.suppliers.splice(db.suppliers.indexOf(supplier), 1)
   ok(res, supplier)

@@ -48,9 +48,19 @@ exports.update = (req, res) => {
 
 exports.remove = (req, res) => {
   const customer = findById(db.customers, req.params.id, 'Pelanggan')
-  const used = db.debts.filter((d) => d.customer_id === customer.id).length
-  if (used > 0) {
-    throw conflict(`Pelanggan tidak bisa dihapus karena punya ${used} data kasbon`)
+
+  // Hanya kasbon BELUM LUNAS yang menghalangi hapus (sama dengan kolom di tabel pelanggan)
+  const unpaid = db.debts.filter((d) => d.customer_id === customer.id && d.status === 'unpaid').length
+  if (unpaid > 0) {
+    throw conflict(`Pelanggan masih punya ${unpaid} kasbon belum lunas`)
+  }
+
+  // Kasbon lunas tetap disimpan sebagai riwayat: simpan nama, lepaskan relasinya
+  for (const d of db.debts) {
+    if (d.customer_id === customer.id) {
+      d.customer_name = customer.name
+      d.customer_id = null
+    }
   }
   db.customers.splice(db.customers.indexOf(customer), 1)
   ok(res, customer)

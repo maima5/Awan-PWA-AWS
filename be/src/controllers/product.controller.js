@@ -89,12 +89,21 @@ exports.update = (req, res) => {
 
 exports.remove = (req, res) => {
   const product = findById(db.products, req.params.id, 'Barang')
-  const used =
-    db.stock_entries.some((e) => e.product_id === product.id) ||
-    db.stock_outs.some((o) => o.product_id === product.id) ||
-    db.debts.some((d) => d.product_id === product.id)
-  if (used) {
-    throw conflict('Barang tidak bisa dihapus karena sudah punya riwayat barang masuk, barang keluar, atau kasbon')
+  const entries = db.stock_entries.filter((e) => e.product_id === product.id).length
+  if (entries > 0) {
+    throw conflict(`Hapus atau ubah ${entries} catatan barang masuk barang ini dulu`)
+  }
+  const unpaid = db.debts.filter((d) => d.product_id === product.id && d.status === 'unpaid').length
+  if (unpaid > 0) {
+    throw conflict(`Lunasi dulu ${unpaid} kasbon belum lunas untuk barang ini`)
+  }
+
+  // Barang keluar & kasbon lunas tetap disimpan sebagai riwayat: simpan nama, lepaskan relasinya
+  for (const record of [...db.stock_outs, ...db.debts]) {
+    if (record.product_id === product.id) {
+      record.product_name = product.name
+      record.product_id = null
+    }
   }
   db.products.splice(db.products.indexOf(product), 1)
   ok(res, productView(product))

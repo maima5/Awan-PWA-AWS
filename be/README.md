@@ -7,7 +7,7 @@ REST API sistem manajemen stok warung **Warung Kita** (pengguna: Bu Santi, pemil
 - **Tanpa database.** Semua data di-hardcode di `src/data/seed.js` lalu disalin ke memori saat server start. Perubahan **hilang saat server restart**.
 - **Tanpa login.** Hanya ada satu pengguna.
 - Uang berupa integer rupiah. Tanggal berformat `YYYY-MM-DD`.
-- `TODAY` dikunci di `2024-05-20` (`src/config/index.js`) agar cocok dengan data contoh.
+- "Hari ini" = tanggal sekarang zona **Asia/Jakarta** (`today()` di `src/utils/date.js`), dihitung per request. Tanggal seed relatif terhadap hari ini (`daysAgo(n)`).
 - Setiap request **memvalidasi semua input dulu**. Jika ada yang gagal, tidak ada data yang diubah.
 
 ## 🚀 Cara Menjalankan
@@ -30,6 +30,8 @@ Server berjalan di http://localhost:3000. Cek: http://localhost:3000/api/health
 { "success": true, "data": { ... }, "meta": { ... } | null }
 // gagal
 { "success": false, "error": { "message": "Stok tidak cukup ...", "field": "quantity" } }
+// gagal dengan kode khusus (saat ini hanya NEGATIVE_STOCK)
+{ "success": false, "error": { "message": "Stok akan menjadi minus: ...", "field": null, "code": "NEGATIVE_STOCK" } }
 ```
 
 | Kode | Arti |
@@ -60,6 +62,7 @@ Endpoint list mendukung `?page=` (default 1) dan `?per_page=` (default 8, maks 1
 | GET, PUT, DELETE | `/api/customers/:id` | Detail / ubah / hapus pelanggan |
 | GET | `/api/customers/:id/debts` | Kasbon belum lunas milik pelanggan |
 | GET, POST | `/api/stock-entries?page=` | List / catat barang masuk |
+| PUT, DELETE | `/api/stock-entries/:id?force=` | Ubah / hapus catatan barang masuk (stok ikut disesuaikan) |
 | GET, POST | `/api/stock-outs?page=` | List / catat barang keluar |
 | GET, POST | `/api/debts?page=` | List / catat kasbon |
 | PATCH | `/api/debts/:id/pay` | Lunasi kasbon |
@@ -73,10 +76,11 @@ Endpoint list mendukung `?page=` (default 1) dan `?per_page=` (default 8, maks 1
 | `PUT /products/:id` | sama seperti POST, tapi `stock` tidak boleh diubah (boleh dikirim dengan nilai yang sama) |
 | `POST/PUT /suppliers`, `/customers` | `{ "name", "phone", "address" }` (phone: angka & spasi, 9-15 digit) |
 | `POST /stock-entries` | `{ "product_id", "supplier_id", "quantity", "buy_price", "date"? }` |
+| `PUT /stock-entries/:id` | sama seperti POST; `date` kosong = tanggal lama |
 | `POST /stock-outs` | `{ "product_id", "quantity", "reason", "date"? }`, reason: `sold` / `damaged` / `expired` |
 | `POST /debts` | `{ "customer_id", "product_id", "quantity", "date"?, "due_date"? }` |
 
-`date` kosong = `TODAY`, dan tidak boleh melebihi `TODAY`. `due_date` kosong = `date + 7 hari`.
+`date` kosong = hari ini, dan tidak boleh melebihi hari ini. `due_date` kosong = `date + 7 hari`.
 
 ### Field turunan pada response
 
@@ -97,14 +101,20 @@ Endpoint list mendukung `?page=` (default 1) dan `?per_page=` (default 8, maks 1
 - **Barang keluar** ditolak (409) jika jumlah melebihi stok. Alasan `debt` hanya dibuat sistem lewat kasbon.
 - **Kasbon** menghitung `amount = price * quantity` di server (amount dari client diabaikan), lalu sekaligus membuat debt, membuat stock_out (`reason: "debt"`), dan mengurangi stok **satu kali**.
 - **Lunasi kasbon** hanya mengubah status ke `paid` (stok tidak berubah). Lunasi dua kali menghasilkan 409.
-- **Hapus** ditolak (409) jika data masih dipakai: kategori yang punya barang; barang yang punya transaksi; pemasok yang punya barang masuk; pelanggan yang punya kasbon.
+- **Edit / hapus barang masuk** menyesuaikan stok (jumlah lama dibatalkan). Jika stok akan minus, ditolak 409 `NEGATIVE_STOCK`; kirim ulang dengan `?force=true` agar stok dijadikan 0.
+- **Hapus** ditolak (409) jika data masih dipakai:
+  - kategori yang masih punya barang;
+  - barang yang masih punya catatan barang masuk atau kasbon **belum lunas** (barang keluar & kasbon lunas tetap disimpan dengan `product_name`);
+  - pemasok yang masih punya catatan barang masuk (hapus/ubah catatannya dulu);
+  - pelanggan yang masih punya kasbon **belum lunas** (kasbon lunas tetap disimpan dengan `customer_name`).
+- API membalas header `Cache-Control: no-store` agar data selalu terbaru.
 
 ## 🗂️ Struktur Folder
 
 ```
 be/
 ├── src/
-│   ├── config/index.js       # TODAY, pagination, alasan barang keluar
+│   ├── config/index.js       # zona waktu, pagination, alasan barang keluar
 │   ├── data/
 │   │   ├── seed.js           # Data hardcoded (pengganti database)
 │   │   └── store.js          # Salinan data di memori + reset()

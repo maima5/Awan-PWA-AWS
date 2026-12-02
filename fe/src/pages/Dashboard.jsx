@@ -1,19 +1,28 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Package, Truck, Wallet, History } from 'lucide-react'
 import { Topbar } from '../components/Navbar.jsx'
 import StatCard from './dashboard/StatCard.jsx'
 import RecentDebts from './dashboard/RecentDebts.jsx'
 import LowStockCard from './dashboard/LowStockCard.jsx'
+import RefreshModal from './dashboard/RefreshModal.jsx'
 import { rupiahRingkas, formatTanggal, formatJam } from './dashboard/format.js'
+import { refreshDashboard } from './dashboard/refresh.js'
 import { getDashboard, getErrorMessage } from '../services/dashboardService.js'
 import './Dashboard.css'
 
 export default function Dashboard() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(null) // hanya untuk muat awal
 
-  const load = useCallback(async () => {
+  // Modal tombol "Perbarui data": null | { status, changes?, time?, error? }
+  const [refresh, setRefresh] = useState(null)
+  const refreshing = useRef(false) // cegah klik ganda (state React belum tentu sudah ter-update)
+  const dataRef = useRef(null) // data yang sedang tampil, untuk dibandingkan
+  dataRef.current = data
+
+  // Muat awal saat halaman dibuka
+  const loadDashboard = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
@@ -26,16 +35,29 @@ export default function Dashboard() {
     }
   }, [])
 
-  // Muat saat dibuka, tiap 1 menit, dan saat koneksi kembali online
-  useEffect(() => {
-    load()
-    const timer = setInterval(load, 60_000)
-    window.addEventListener('online', load)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('online', load)
+  useEffect(() => { loadDashboard() }, [loadDashboard])
+
+  // Tombol "Perbarui data": tetap di /dashboard, hasilnya ditampilkan di modal
+  const onRefresh = useCallback(async () => {
+    if (refreshing.current) return
+    refreshing.current = true
+    setLoading(true)
+    setRefresh({ status: 'loading' })
+
+    const result = await refreshDashboard(dataRef.current) // request + jeda min. 2 detik
+
+    if (result.status === 'failed') {
+      // Data & jam lama tidak diubah
+      setRefresh({ status: 'failed', error: result.error })
+    } else {
+      setData(result.data)
+      setRefresh({ status: result.status, changes: result.changes, time: result.data.last_updated })
     }
-  }, [load])
+    setLoading(false)
+    refreshing.current = false
+  }, [])
+
+  const closeModal = useCallback(() => setRefresh(null), [])
 
   return (
     <>
@@ -57,7 +79,7 @@ export default function Dashboard() {
         {error && !data && (
           <div className="card empty" role="alert">
             {error}{' '}
-            <button className="link-btn" onClick={load}>Coba lagi</button>
+            <button className="link-btn" onClick={loadDashboard}>Coba lagi</button>
           </div>
         )}
 
@@ -95,15 +117,17 @@ export default function Dashboard() {
             <div className="card sync">
               <span>
                 <History size={12} className="ico green" />
-                {error ?? `Data dashboard terakhir diperbarui hari ini, pukul ${formatJam(data.last_updated)}.`}
+                {`Data dashboard terakhir diperbarui hari ini, pukul ${formatJam(data.last_updated)}.`}
               </span>
-              <button className="link-btn" onClick={load} disabled={loading}>
+              <button className="link-btn" onClick={onRefresh} disabled={loading}>
                 {loading ? 'Memperbarui…' : 'Perbarui data'}
               </button>
             </div>
           </>
         )}
       </div>
+
+      {refresh && <RefreshModal state={refresh} onClose={closeModal} onRetry={onRefresh} />}
     </>
   )
 }

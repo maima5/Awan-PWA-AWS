@@ -5,6 +5,7 @@ const assert = require('node:assert/strict')
 
 const app = require('../src/app')
 const { db, reset } = require('../src/data/store')
+const { today, daysAgo } = require('../src/utils/date')
 
 let server
 let baseUrl
@@ -56,8 +57,8 @@ describe('Skenario uji wajib', () => {
     assert.equal(res.status, 201)
     assert.equal(res.body.data.amount, 3500 * 4)
     assert.equal(res.body.data.status, 'unpaid')
-    assert.equal(res.body.data.date, '2024-05-20')
-    assert.equal(res.body.data.due_date, '2024-05-27')
+    assert.equal(res.body.data.date, today())
+    assert.equal(res.body.data.due_date, daysAgo(-7))
     assert.equal(res.body.data.current_stock, stockBefore - 4)
 
     assert.equal(db.debts.length, debtsBefore + 1)
@@ -240,19 +241,44 @@ describe('Pemasok & Pelanggan', () => {
   })
 })
 
+describe('F1. Hapus pelanggan', () => {
+  test('Mas Bayu (hanya kasbon lunas) bisa dihapus, riwayat kasbon tetap punya nama', async () => {
+    const res = await call('DELETE', '/customers/4')
+    assert.equal(res.status, 200)
+    assert.equal(db.customers.some((c) => c.id === 4), false)
+
+    const debt = db.debts.find((d) => d.id === 2) // kasbon lunas milik Mas Bayu
+    assert.equal(debt.customer_id, null)
+    assert.equal(debt.customer_name, 'Mas Bayu')
+
+    const list = await call('GET', '/debts')
+    assert.equal(list.body.data.find((d) => d.id === 2).customer_name, 'Mas Bayu')
+    const dash = await call('GET', '/dashboard')
+    assert.equal(dash.body.data.recent_debts.find((d) => d.id === 2).customer_name, 'Mas Bayu')
+  })
+
+  test('Bu Sari (masih ada kasbon unpaid) ditolak, data tidak berubah', async () => {
+    const res = await call('DELETE', '/customers/1')
+    assert.equal(res.status, 409)
+    assert.equal(res.body.error.message, 'Pelanggan masih punya 1 kasbon belum lunas')
+    assert.equal(db.customers.length, 5)
+    assert.equal(db.debts.find((d) => d.id === 4).customer_id, 1)
+  })
+})
+
 describe('Barang masuk (F5)', () => {
   test('stok bertambah, harga jual tetap', async () => {
     const res = await call('POST', '/stock-entries', { product_id: 2, supplier_id: 1, quantity: 10, buy_price: 16000 })
     assert.equal(res.status, 201)
     assert.equal(res.body.data.current_stock, 18)
-    assert.equal(res.body.data.date, '2024-05-20')
+    assert.equal(res.body.data.date, today())
     assert.equal(res.body.data.subtotal, 160000)
     assert.equal(product(2).stock, 18)
     assert.equal(product(2).price, 18500)
   })
 
   test('input tidak valid -> tidak ada data berubah', async () => {
-    const future = await call('POST', '/stock-entries', { product_id: 2, supplier_id: 1, quantity: 10, buy_price: 16000, date: '2024-05-21' })
+    const future = await call('POST', '/stock-entries', { product_id: 2, supplier_id: 1, quantity: 10, buy_price: 16000, date: daysAgo(-1) })
     assert.equal(future.status, 400)
     assert.equal(future.body.error.field, 'date')
 
@@ -269,7 +295,7 @@ describe('Barang masuk (F5)', () => {
   })
 
   test('list urut tanggal terbaru lalu id terbesar', async () => {
-    await call('POST', '/stock-entries', { product_id: 1, supplier_id: 2, quantity: 1, buy_price: 65000, date: '2024-05-18' })
+    await call('POST', '/stock-entries', { product_id: 1, supplier_id: 2, quantity: 1, buy_price: 65000, date: daysAgo(2) })
     const { body } = await call('GET', '/stock-entries')
     assert.deepEqual(body.data.map((e) => e.id), [5, 6, 4, 3, 2, 1])
     assert.equal(body.data[0].supplier_name, 'CV Sumber Makmur')
@@ -294,7 +320,7 @@ describe('Barang keluar (F6)', () => {
 
 describe('Kasbon (F7, F8, F10)', () => {
   test('due_date tidak boleh sebelum date', async () => {
-    const res = await call('POST', '/debts', { customer_id: 1, product_id: 3, quantity: 1, date: '2024-05-10', due_date: '2024-05-09' })
+    const res = await call('POST', '/debts', { customer_id: 1, product_id: 3, quantity: 1, date: daysAgo(10), due_date: daysAgo(11) })
     assert.equal(res.status, 400)
     assert.equal(res.body.error.field, 'due_date')
     assert.equal(db.debts.length, 5)
@@ -369,5 +395,163 @@ describe('Umum', () => {
     const res = await call('POST', '/categories', '{"name": ')
     assert.equal(res.status, 400)
     assert.equal(res.body.error.message, 'Format JSON tidak valid')
+  })
+})
+
+describe('F2. Tanggal mengikuti hari ini (WIB)', () => {
+  test('today() memakai zona Asia/Jakarta, bukan UTC', () => {
+    const expected = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date())
+    assert.equal(today(), expected)
+    assert.match(today(), /^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  test('barang masuk tanggal hari ini berhasil, tanggal besok ditolak', async () => {
+    const ok = await call('POST', '/stock-entries', { product_id: 1, supplier_id: 2, quantity: 1, buy_price: 65000, date: today() })
+    assert.equal(ok.status, 201)
+    assert.equal(ok.body.data.date, today())
+
+    const stockBefore = product(1).stock
+    const tomorrow = await call('POST', '/stock-entries', { product_id: 1, supplier_id: 2, quantity: 1, buy_price: 65000, date: daysAgo(-1) })
+    assert.equal(tomorrow.status, 400)
+    assert.equal(tomorrow.body.error.message, `Tanggal tidak boleh melebihi hari ini (${today()})`)
+    assert.equal(product(1).stock, stockBefore)
+  })
+
+  test('barang keluar dan kasbon juga menolak tanggal besok', async () => {
+    assert.equal((await call('POST', '/stock-outs', { product_id: 1, quantity: 1, reason: 'sold', date: daysAgo(-1) })).status, 400)
+    assert.equal((await call('POST', '/debts', { customer_id: 1, product_id: 1, quantity: 1, date: daysAgo(-1) })).status, 400)
+  })
+
+  test('seed relatif terhadap hari ini', async () => {
+    assert.deepEqual(db.stock_entries.map((e) => e.date), [daysAgo(8), daysAgo(5), daysAgo(3), daysAgo(2), today()])
+    const { body } = await call('GET', '/dashboard')
+    assert.equal(body.data.today, today())
+    assert.equal(body.data.active_suppliers, 4)
+    assert.equal(body.data.recent_debts[0].date, today())
+  })
+})
+
+describe('F3. Dashboard selalu data terbaru', () => {
+  test('response API tidak boleh di-cache dan last_updated berubah tiap request', async () => {
+    const r1 = await fetch(`${baseUrl}/dashboard`)
+    assert.equal(r1.headers.get('cache-control'), 'no-store')
+    const b1 = await r1.json()
+    await new Promise((r) => setTimeout(r, 15))
+    const b2 = await (await fetch(`${baseUrl}/dashboard`)).json()
+    assert.notEqual(b1.data.last_updated, b2.data.last_updated)
+  })
+})
+
+describe('F4. Edit & hapus barang masuk', () => {
+  const entry = (id) => db.stock_entries.find((e) => e.id === id)
+
+  test('hapus entry Beras (qty 10): stok 24 -> 14', async () => {
+    assert.equal(product(1).stock, 24)
+    const res = await call('DELETE', '/stock-entries/4')
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.current_stock, 14)
+    assert.equal(product(1).stock, 14)
+    assert.equal(entry(4), undefined)
+  })
+
+  test('hapus entry Minyak (qty 24, stok 8): 409 NEGATIVE_STOCK, dengan force stok jadi 0', async () => {
+    const res = await call('DELETE', '/stock-entries/5')
+    assert.equal(res.status, 409)
+    assert.equal(res.body.error.code, 'NEGATIVE_STOCK')
+    assert.match(res.body.error.message, /Stok akan menjadi minus: Minyak Goreng 1 L \(8 → -16\)/)
+    assert.equal(product(2).stock, 8)
+    assert.ok(entry(5))
+
+    const forced = await call('DELETE', '/stock-entries/5?force=true')
+    assert.equal(forced.status, 200)
+    assert.equal(product(2).stock, 0)
+    assert.equal(entry(5), undefined)
+  })
+
+  test('setelah semua entry pemasok dihapus, pemasok bisa dihapus', async () => {
+    const blocked = await call('DELETE', '/suppliers/2')
+    assert.equal(blocked.status, 409)
+    assert.equal(blocked.body.error.message, 'Hapus atau ubah 1 catatan barang masuk pemasok ini dulu')
+
+    assert.equal((await call('DELETE', '/stock-entries/4')).status, 200) // satu-satunya entry Agen Berkah Jaya
+    assert.equal((await call('DELETE', '/suppliers/2')).status, 200)
+    assert.equal(db.suppliers.some((s) => s.id === 2), false)
+
+    // Pemasok 1 punya 2 entry (Kopi & Minyak) yang membuat stok minus -> perlu force
+    assert.equal((await call('DELETE', '/stock-entries/2?force=true')).status, 200)
+    assert.equal((await call('DELETE', '/stock-entries/5?force=true')).status, 200)
+    assert.equal((await call('DELETE', '/suppliers/1')).status, 200)
+  })
+
+  test('edit jumlah pada barang yang sama', async () => {
+    const res = await call('PUT', '/stock-entries/4', { product_id: 1, supplier_id: 2, quantity: 5, buy_price: 66000 })
+    assert.equal(res.status, 200)
+    assert.equal(product(1).stock, 24 - 10 + 5)
+    assert.equal(entry(4).buy_price, 66000)
+    assert.equal(entry(4).date, daysAgo(2)) // tanggal kosong -> tetap tanggal lama
+  })
+
+  test('edit ganti barang: stok lama dikurangi, stok baru ditambah', async () => {
+    const res = await call('PUT', '/stock-entries/4', { product_id: 5, supplier_id: 3, quantity: 10, buy_price: 15000, date: daysAgo(1) })
+    assert.equal(res.status, 200)
+    assert.equal(product(1).stock, 14) // Beras 24 - 10
+    assert.equal(product(5).stock, 29) // Gula 19 + 10
+    assert.deepEqual(
+      { product_id: entry(4).product_id, supplier_id: entry(4).supplier_id, date: entry(4).date },
+      { product_id: 5, supplier_id: 3, date: daysAgo(1) }
+    )
+    assert.equal(res.body.data.supplier_name, 'PT Pangan Nusantara')
+  })
+
+  test('edit yang membuat stok minus: 409, force -> 0', async () => {
+    const body = { product_id: 2, supplier_id: 1, quantity: 1, buy_price: 16200 }
+    const res = await call('PUT', '/stock-entries/5', body)
+    assert.equal(res.status, 409)
+    assert.equal(res.body.error.code, 'NEGATIVE_STOCK')
+    assert.equal(product(2).stock, 8)
+    assert.equal(entry(5).quantity, 24)
+
+    const forced = await call('PUT', '/stock-entries/5?force=true', body)
+    assert.equal(forced.status, 200)
+    assert.equal(product(2).stock, 0)
+    assert.equal(entry(5).quantity, 1)
+  })
+
+  test('edit tidak valid -> tidak ada data berubah', async () => {
+    const before = structuredClone({ entries: db.stock_entries, products: db.products })
+    assert.equal((await call('PUT', '/stock-entries/4', { product_id: 1, supplier_id: 2, quantity: 0, buy_price: 1 })).status, 400)
+    assert.equal((await call('PUT', '/stock-entries/4', { product_id: 1, supplier_id: 99, quantity: 1, buy_price: 1 })).status, 404)
+    assert.equal((await call('PUT', '/stock-entries/4', { product_id: 1, supplier_id: 2, quantity: 1, buy_price: 1, date: daysAgo(-1) })).status, 400)
+    assert.equal((await call('PUT', '/stock-entries/4?force=ya', { product_id: 1, supplier_id: 2, quantity: 1, buy_price: 1 })).status, 400)
+    assert.equal((await call('PUT', '/stock-entries/99', { product_id: 1, supplier_id: 2, quantity: 1, buy_price: 1 })).status, 404)
+    assert.equal((await call('DELETE', '/stock-entries/99')).status, 404)
+    assert.deepEqual({ entries: db.stock_entries, products: db.products }, before)
+  })
+
+  test('hapus barang: ditolak jika ada barang masuk / kasbon unpaid, riwayat lain tetap punya nama', async () => {
+    // Beras: punya entry 4 dan kasbon unpaid (id 1)
+    const r1 = await call('DELETE', '/products/1')
+    assert.equal(r1.status, 409)
+    assert.equal(r1.body.error.message, 'Hapus atau ubah 1 catatan barang masuk barang ini dulu')
+    await call('DELETE', '/stock-entries/4')
+    const r2 = await call('DELETE', '/products/1')
+    assert.equal(r2.status, 409)
+    assert.equal(r2.body.error.message, 'Lunasi dulu 1 kasbon belum lunas untuk barang ini')
+
+    // Minyak: entry 5 + kasbon LUNAS (id 2) + barang keluar -> bisa dihapus setelah entry-nya dihapus
+    await call('POST', '/stock-outs', { product_id: 2, quantity: 1, reason: 'damaged' })
+    await call('DELETE', '/stock-entries/5?force=true')
+    const r3 = await call('DELETE', '/products/2')
+    assert.equal(r3.status, 200)
+
+    const debt = db.debts.find((d) => d.id === 2)
+    assert.deepEqual({ id: debt.product_id, name: debt.product_name }, { id: null, name: 'Minyak Goreng 1 L' })
+    const debts = await call('GET', '/debts')
+    assert.equal(debts.body.data.find((d) => d.id === 2).product_name, 'Minyak Goreng 1 L')
+    const outs = await call('GET', '/stock-outs')
+    assert.equal(outs.body.data[0].product_name, 'Minyak Goreng 1 L')
+    assert.equal(outs.body.data[0].product_id, null)
   })
 })

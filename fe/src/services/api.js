@@ -20,17 +20,23 @@ api.interceptors.response.use((res) => {
 // { success, data, meta } -> { data, meta }
 export const unwrap = (res) => ({ data: res.data.data, meta: res.data.meta })
 
-// Ambil error dari format backend { success: false, error: { message, field } }.
-// Selalu mengembalikan { message, field } supaya form bisa menandai field yang salah.
+// Ambil error dari format backend { success: false, error: { message, field, code? } }.
+// Selalu mengembalikan { message, field, code } supaya form bisa menandai field yang salah
+// dan halaman bisa menangani error khusus (mis. code 'NEGATIVE_STOCK').
 export function getApiError(err, fallback = 'Terjadi kesalahan, coba lagi.') {
   const body = err?.response?.data
-  if (body?.error?.message) return { message: body.error.message, field: body.error.field ?? null }
+  if (body?.error?.message) {
+    return { message: body.error.message, field: body.error.field ?? null, code: body.error.code ?? null }
+  }
   if (err?.code === 'BAD_SHAPE') {
     return {
       message:
         'Respons bukan dari backend Warung Kita. Pastikan VITE_API_URL di fe/.env mengarah ke server backend (mis. http://localhost:3000), lalu jalankan ulang npm run dev.',
       field: null
     }
+  }
+  if (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT') {
+    return { message: 'Server tidak merespons dalam 10 detik. Periksa koneksi atau server backend.', field: null }
   }
   if (!err?.response) {
     return { message: 'Tidak dapat terhubung ke server. Pastikan backend menyala dan VITE_API_URL benar.', field: null }

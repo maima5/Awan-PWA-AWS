@@ -1,9 +1,9 @@
 // Helper validasi dan akses data generik.
 // Semua helper melempar HttpError jika gagal, sehingga controller cukup
 // memanggilnya berurutan SEBELUM mengubah data apa pun.
-const { TODAY, PER_PAGE, MAX_PER_PAGE } = require('../config')
+const { PER_PAGE, MAX_PER_PAGE } = require('../config')
 const { badRequest, notFound } = require('./httpError')
-const { isValidDate } = require('./date')
+const { isValidDate, today } = require('./date')
 
 function isBlank(value) {
   return value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
@@ -56,15 +56,17 @@ function requireInt(value, min, field, label) {
   return n
 }
 
-// Tanggal transaksi: default TODAY, format YYYY-MM-DD, tidak boleh melebihi TODAY.
+// Tanggal transaksi: kosong -> hari ini, format YYYY-MM-DD, tidak boleh melebihi hari ini.
+// today() dihitung per request (zona Asia/Jakarta).
 function requireDate(value, field = 'date', label = 'Tanggal') {
-  if (isBlank(value)) return TODAY
+  const now = today()
+  if (isBlank(value)) return now
   if (!isValidDate(value)) throw badRequest(`${label} harus berformat YYYY-MM-DD`, field)
-  if (value > TODAY) throw badRequest(`${label} tidak boleh melebihi hari ini (${TODAY})`, field)
+  if (value > now) throw badRequest(`${label} tidak boleh melebihi hari ini (${now})`, field)
   return value
 }
 
-// Tanggal opsional tanpa batas TODAY (mis. jatuh tempo). Kosong -> null.
+// Tanggal opsional tanpa batas hari ini (mis. jatuh tempo). Kosong -> null.
 function optionalDate(value, field, label) {
   if (isBlank(value)) return null
   if (!isValidDate(value)) throw badRequest(`${label} harus berformat YYYY-MM-DD`, field)

@@ -1,7 +1,7 @@
 // Konstanta aplikasi.
-// TODAY sengaja dibuat tetap agar cocok dengan data contoh (seed).
+// Tanggal "hari ini" TIDAK dikunci: pakai today() dari utils/date.js (zona TIMEZONE).
 module.exports = {
-  TODAY: '2024-05-20',
+  TIMEZONE: 'Asia/Jakarta',
   PER_PAGE: 8,
   MAX_PER_PAGE: 100,
   DEBT_DUE_DAYS: 7, // default jatuh tempo kasbon
