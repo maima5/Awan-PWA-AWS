@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import {
   Store, LayoutDashboard, Package, LayoutGrid, Truck, Users,
   Download, Upload, Wallet, History, Bell, Menu
@@ -14,9 +14,9 @@ const MENU = [
   { to: '/pelanggan', label: 'Pelanggan', icon: Users },
   { to: '/barang-masuk', label: 'Barang Masuk', icon: Download },
   { to: '/barang-keluar', label: 'Barang Keluar', icon: Upload },
-  { to: '/kasbon', label: 'Kasbon', icon: Wallet }
+  { to: '/kasbon', label: 'Kasbon', icon: Wallet },
+  { to: '/riwayat-pemasok', label: 'Riwayat Pemasok', icon: History }
 ]
-const RIWAYAT_PEMASOK = '/pemasok?riwayat=semua'
 
 /* Status buka/tutup menu di layar kecil */
 const NavContext = createContext({ open: false, setOpen: () => {} })
@@ -36,10 +36,6 @@ export const stockLabel = (p) => {
 
 export function Sidebar() {
   const { open, setOpen } = useContext(NavContext)
-  const { pathname, search } = useLocation()
-  // "Riwayat Pemasok" = halaman Pemasok + ?riwayat=semua; jangan sorot dua menu sekaligus
-  const riwayatActive = pathname === '/pemasok' && search.includes('riwayat=semua')
-
   useEffect(() => {
     if (!open) return
     const onKey = (e) => e.key === 'Escape' && setOpen(false)
@@ -60,16 +56,12 @@ export function Sidebar() {
             <NavLink
               key={to}
               to={to}
-              className={({ isActive }) => (isActive && !(to === '/pemasok' && riwayatActive) ? 'active' : '')}
+              className={({ isActive }) => (isActive ? 'active' : '')}
             >
               <Icon size={15} />
               {label}
             </NavLink>
           ))}
-          <Link to={RIWAYAT_PEMASOK} className={riwayatActive ? 'active' : ''}>
-            <History size={15} />
-            Riwayat Pemasok
-          </Link>
         </nav>
         <div className="sidebar-user">
           <strong>Bu Santi</strong>

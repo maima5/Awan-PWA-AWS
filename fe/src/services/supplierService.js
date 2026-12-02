@@ -19,3 +19,14 @@ export const getSupplierHistory = ({ supplierId, page = 1, perPage = 5 }) =>
 // Ambil pesan error dari format { success:false, error:{ message, field } }.
 // Satu versi untuk semua service, ada di api.js.
 export { getApiError } from './api.js'
+
+// Semua pemasok (untuk dropdown). Mengikuti total_pages dari backend, jadi tetap lengkap
+// walaupun backend membatasi per_page.
+export async function getAllSuppliers() {
+  const first = await getSuppliers({ page: 1, per_page: 100 })
+  let all = first.data
+  for (let p = 2; p <= (first.meta?.total_pages ?? 1); p++) {
+    all = all.concat((await getSuppliers({ page: p, per_page: 100 })).data)
+  }
+  return all
+}

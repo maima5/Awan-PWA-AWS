@@ -2,7 +2,7 @@
 .pm-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
 .pm-head h1 { margin: 0; font-size: 24px; font-weight: 700; color: #3b1308; }
 
-.pm-btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 8px; border: 1px solid transparent; font: inherit; font-weight: 600; cursor: pointer; }
+.pm-btn { text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 8px; border: 1px solid transparent; font: inherit; font-weight: 600; cursor: pointer; }
 .pm-btn.primary { background: #ea580c; color: #fff; }
 .pm-btn.primary:hover { background: #c2410c; }
 .pm-btn.danger { background: #dc2626; color: #fff; }
