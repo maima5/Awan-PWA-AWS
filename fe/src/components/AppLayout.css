@@ -1,0 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+.al-shell {
+  --or: #ea580c; --or-soft: #fff1e8; --brown: #3b1308; --line: #ece8e4; --muted: #8a8581;
+  display: flex; min-height: 100vh; background: #f7f6f4; color: #2a2522;
+  font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px;
+}
+.al-sidebar {
+  width: 240px; flex-shrink: 0; background: #faf9f7; border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+}
+.al-brand { display: flex; align-items: center; gap: 10px; padding: 22px 24px; font-weight: 600; font-size: 17px; color: #1c1917; border-bottom: 1px solid var(--line); }
+.al-brand svg { color: var(--or); }
+.al-menu-label { padding: 20px 24px 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--muted); }
+.al-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 12px; flex: 1; overflow-y: auto; }
+.al-link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; color: #57534e; text-decoration: none; font-weight: 500; border-left: 3px solid transparent; }
+.al-link:hover { background: #f1eeeb; }
+.al-link.active { background: var(--or-soft); color: #b8400a; border-left-color: var(--or); font-weight: 600; }
+.al-user-bottom { padding: 18px 24px; border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+.al-user-bottom strong { font-weight: 600; }
+.al-user-bottom span, .al-user span { color: var(--muted); font-size: 13px; }
+
+.al-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.al-topbar { height: 64px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; padding: 0 32px; }
+.al-topbar h2 { margin: 0; font-size: 20px; font-weight: 600; flex: 1; color: #1c1917; }
+.al-topbar-right { display: flex; align-items: center; gap: 16px; }
+.al-bell { position: relative; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: #57534e; display: grid; place-items: center; padding: 0; }
+.al-dot { position: absolute; top: 8px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: #ef4444; }
+.al-user { display: flex; flex-direction: column; text-align: right; line-height: 1.3; border-left: 1px solid var(--line); padding-left: 16px; }
+.al-user strong { font-weight: 600; }
+.al-content { padding: 32px; }
+.al-burger { display: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: #57534e; place-items: center; padding: 0; }
+.al-backdrop { display: none; }
+
+@media (max-width: 900px) {
+  .al-sidebar { position: fixed; z-index: 40; left: 0; transform: translateX(-100%); transition: transform .2s; }
+  .al-sidebar.is-open { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.2); }
+  .al-backdrop { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 30; }
+  .al-burger { display: grid; }
+  .al-topbar { padding: 0 16px; }
+  .al-content { padding: 16px; }
+  .al-user { display: none; }
+}

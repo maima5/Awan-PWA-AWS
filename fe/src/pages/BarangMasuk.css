@@ -1,0 +1,16 @@
+.bm-grid { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .bm-grid { grid-template-columns: 1fr; } }
+
+.bm-form-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px; background: #fffaf5; border-bottom: 1px solid #f0ece8; color: #ea580c; }
+.bm-form-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: #1c1917; }
+.bm-form { padding: 20px; }
+.bm-input { width: 100%; padding: 11px 12px; border: 1px solid #d6d0ca; border-radius: 8px; font: inherit; font-weight: 400; background: #fff; color: #2a2522; }
+.bm-input:focus { outline: 2px solid #fdba74; border-color: #f97316; }
+.bm-input::placeholder { color: #c4bfba; }
+.bm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.bm-info { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; font-size: 12px; }
+.bm-submit { width: 100%; justify-content: center; }
+
+.bm-count { padding: 6px 14px; border-radius: 999px; background: #fff1e8; color: #ea580c; font-size: 12px; font-weight: 600; }
+.bm-nowrap { white-space: nowrap; }
+.bm-qty { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #dcfce7; color: #15803d; font-size: 12px; font-weight: 700; }
