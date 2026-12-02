@@ -16,8 +16,15 @@ const parseDate = (s) => {
 }
 export const formatTanggal = (s, opts) => parseDate(s).toLocaleDateString('id-ID', opts)
 
+// '2026-12-02T14:55:03Z' -> '21.55.03 WIB' (pakai detik supaya terlihat berubah tiap diperbarui)
 export const formatJam = (iso) =>
-  new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB'
+  new Date(iso).toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta'
+  }) + ' WIB'
 
 // display_status dari backend ('Lunas' | 'Lewat Tempo' | 'Belum Lunas') -> kelas badge
 const STATUS_CLASS = { Lunas: 'paid', 'Lewat Tempo': 'late', 'Belum Lunas': 'pending' }

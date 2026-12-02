@@ -1,22 +1,24 @@
 // Dashboard: semua angka dihitung dari data saat request.
 const { db } = require('../data/store')
-const { TODAY, ACTIVE_SUPPLIER_DAYS } = require('../config')
+const { ACTIVE_SUPPLIER_DAYS } = require('../config')
 const { ok } = require('../utils/response')
-const { addDays } = require('../utils/date')
-const { newestFirst, sum, isLowStock, productView, displayStatus } = require('../services/views')
+const { addDays, today } = require('../utils/date')
+const { newestFirst, sum, isLowStock, productView, displayStatus, debtCustomerName } = require('../services/views')
 
 exports.summary = (req, res) => {
+  const now = today() // satu tanggal untuk seluruh request
+
   // Pemasok aktif: punya barang masuk dalam 30 hari terakhir (termasuk hari ini)
-  const since = addDays(TODAY, -(ACTIVE_SUPPLIER_DAYS - 1))
+  const since = addDays(now, -(ACTIVE_SUPPLIER_DAYS - 1))
   const activeIds = new Set(
-    db.stock_entries.filter((e) => e.date >= since && e.date <= TODAY).map((e) => e.supplier_id)
+    db.stock_entries.filter((e) => e.date >= since && e.date <= now).map((e) => e.supplier_id)
   )
 
   const unpaid = db.debts.filter((d) => d.status === 'unpaid')
   const lowStock = db.products.filter(isLowStock).map(productView)
 
   ok(res, {
-    today: TODAY,
+    today: now,
     total_products: db.products.length,
     total_categories: db.categories.length,
     total_suppliers: db.suppliers.length,
@@ -28,10 +30,10 @@ exports.summary = (req, res) => {
       .map((d) => ({
         id: d.id,
         customer_id: d.customer_id,
-        customer_name: db.customers.find((c) => c.id === d.customer_id)?.name ?? null,
+        customer_name: debtCustomerName(d),
         date: d.date,
         amount: d.amount,
-        display_status: displayStatus(d)
+        display_status: displayStatus(d, now)
       })),
     low_stock_count: lowStock.length,
     low_stock_products: lowStock,

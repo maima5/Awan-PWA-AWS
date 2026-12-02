@@ -47,3 +47,20 @@
   .stock-min { display: none; }
   .stock-row { grid-template-columns: 1fr auto; }
 }
+
+/* Modal "Perbarui data" (kerangka modal dari components/Modal.jsx) */
+.rf-body { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 6px 0 4px; }
+.rf-text { font-size: 12px; color: #4b4b48; }
+.rf-time { font-size: 10px; color: var(--muted); }
+.rf-updated .rf-icon { color: var(--green); }
+.rf-unchanged .rf-icon { color: var(--brand); }
+.rf-failed .rf-icon { color: var(--red); }
+.rf-changes { list-style: none; width: 100%; text-align: left; border: 1px solid var(--border); border-radius: 6px; }
+.rf-changes li { padding: 7px 12px; font-size: 11px; border-bottom: 1px solid var(--border); }
+.rf-changes li:last-child { border-bottom: 0; }
+.rf-actions { justify-content: flex-end; margin-top: 14px; }
+.rf-spinner { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--amber-soft); border-top-color: var(--brand); animation: rf-spin .8s linear infinite; }
+@keyframes rf-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .rf-spinner { animation-duration: 2.4s; }
+}

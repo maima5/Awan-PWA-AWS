@@ -1,7 +1,8 @@
 // Field turunan dan penggabungan nama (join) untuk response.
 // Semua angka dihitung dari data saat request, tidak ada yang di-hardcode.
 const { db } = require('../data/store')
-const { TODAY, REASON_LABELS } = require('../config')
+const { REASON_LABELS } = require('../config')
+const { today } = require('../utils/date')
 
 const byId = (list, id) => list.find((x) => x.id === id) || null
 const nameOf = (list, id) => byId(list, id)?.name ?? null
@@ -18,9 +19,10 @@ const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0)
 
 const isLowStock = (product) => product.stock <= product.min_stock
 
-function displayStatus(debt) {
+// now boleh dikirim agar satu request memakai tanggal yang sama
+function displayStatus(debt, now = today()) {
   if (debt.status === 'paid') return 'Lunas'
-  if (debt.due_date < TODAY) return 'Lewat Tempo'
+  if (debt.due_date < now) return 'Lewat Tempo'
   return 'Belum Lunas'
 }
 
@@ -68,22 +70,28 @@ function stockEntryView(entry) {
   }
 }
 
+// Barang sudah dihapus -> pakai nama yang disimpan di catatan (product_name)
 function stockOutView(out) {
   const product = byId(db.products, out.product_id)
   return {
     ...out,
-    product_name: product?.name ?? null,
+    product_name: product?.name ?? out.product_name ?? null,
     unit: product?.unit ?? null,
     reason_label: REASON_LABELS[out.reason] ?? out.reason
   }
+}
+
+// Nama pelanggan kasbon. Pelanggan sudah dihapus -> pakai nama yang disimpan di kasbon.
+function debtCustomerName(debt) {
+  return nameOf(db.customers, debt.customer_id) ?? debt.customer_name ?? null
 }
 
 function debtView(debt) {
   const product = byId(db.products, debt.product_id)
   return {
     ...debt,
-    customer_name: nameOf(db.customers, debt.customer_id),
-    product_name: product?.name ?? null,
+    customer_name: debtCustomerName(debt),
+    product_name: product?.name ?? debt.product_name ?? null,
     unit: product?.unit ?? null,
     display_status: displayStatus(debt)
   }
@@ -100,5 +108,6 @@ module.exports = {
   customerView,
   stockEntryView,
   stockOutView,
+  debtCustomerName,
   debtView
 }

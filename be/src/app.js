@@ -18,6 +18,11 @@ const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http:/
 app.use(cors({ origin: allowedOrigins }))
 app.use(express.json())
 
+// Data API selalu terbaru: larang browser/proxy menyimpan response di cache
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store')
+  next()
+})
 app.use('/api', apiRoutes)
 
 app.use((req, res) => fail(res, 404, 'Endpoint tidak ditemukan'))

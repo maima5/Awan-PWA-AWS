@@ -39,6 +39,8 @@ router.get('/customers/:id/debts', customer.debts)
 
 router.get('/stock-entries', stockEntry.list)
 router.post('/stock-entries', stockEntry.create)
+router.put('/stock-entries/:id', stockEntry.update) // ?force=true jika stok akan minus
+router.delete('/stock-entries/:id', stockEntry.remove) // ?force=true jika stok akan minus
 
 router.get('/stock-outs', stockOut.list)
 router.post('/stock-outs', stockOut.create)
