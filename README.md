@@ -1,87 +1,166 @@
-# 📚 Repository Tugas Komputasi Awan
+# ⚙️ Backend: REST API
 
-Repository ini digunakan sebagai tempat penyimpanan dan dokumentasi arsitektur web-application berbasis PWA dengan AWS sebagai bentuk tugas akhir dari Komputasi Awan.
+Backend aplikasi berbasis **Node.js + Express** yang menyediakan REST API untuk frontend PWA. Struktur kode sudah disiapkan agar bisa dijalankan di **lokal**, **EC2 / Elastic Beanstalk**, maupun **AWS Lambda + API Gateway** tanpa mengubah kode.
 
-Repository ini berfungsi sebagai **repository utama untuk pengembangan (*development*) tugas besar akademik kelompok 2 Listener 2 Yapper.**
+## 🧰 Tech Stack
 
-## 👥 Identitas Kelompok
-
-| Informasi | Keterangan |
+| Kebutuhan | Library |
 |---|---|
-| Mata Kuliah | Komputasi Awan dan Terdistribusi |
-| Kelas | IF-48-11 |
-| Proyek | [need discussion] |
+| Runtime | [Node.js](https://nodejs.org/) |
+| Web framework | [Express 5](https://expressjs.com/) |
+| CORS (izin akses dari frontend) | [cors](https://www.npmjs.com/package/cors) |
+| Environment variable | [dotenv](https://www.npmjs.com/package/dotenv) |
+| Database | Amazon DynamoDB via [AWS SDK v3](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/) |
+| Verifikasi login | Amazon Cognito via [aws-jwt-verify](https://www.npmjs.com/package/aws-jwt-verify) |
+| Adapter Lambda | [serverless-http](https://www.npmjs.com/package/serverless-http) |
+| Auto-restart saat development | [nodemon](https://www.npmjs.com/package/nodemon) |
 
-### Anggota Kelompok
+## ✅ Yang Harus Di-install Terlebih Dahulu
 
-| No. | Nama Anggota | NIM |
-|---|---|---|
-| 1 | Servina | 103012400187 |
-| 2 | Kayla Balqis Syahira | 103012400288 |
-| 3 | Athaya Putri Khaira | 103012400251 |
-| 4 | Husnul Khotimah | 103012430019 |
-
-
-## 📄 Deskripsi Isi Repository
-
-### 1. README.md
-Dokumen utama yang menjelaskan tujuan repository, identitas kelompok, struktur folder, serta daftar dokumentasi yang tersedia.
-
-
-## 🗂️ Panduan Pengelolaan Tugas
-
-Agar repository tetap rapi, terstruktur, dan memudahkan proses integrasi kode, setiap anggota yang mendapatkan jobdesk terkait **development fitur** diwajibkan mengikuti ketentuan berikut:
-
-1. **Gunakan Branch Masing-Masing**
-   - Setiap anggota wajib membuat dan menggunakan branch baru untuk setiap fitur yang dikerjakan.
-   - Format penamaan branch:
-     `fe/be-Nama-feat.NamaFitur`
-   - `fe` digunakan untuk Frontend dan `be` untuk Backend.
-   - Contoh: `fe-Ima-feat.Login`
-
-2. **Buat dan Pindah ke Branch Baru**
-
-   Sebelum mulai melakukan coding, buat branch sesuai format yang telah ditentukan menggunakan command:
+1. **Node.js versi 20 atau lebih baru** (disarankan versi LTS terbaru)
+   - Download: https://nodejs.org/
+   - Cek instalasi:
+     ```powershell
+     node -v
+     npm -v
+     ```
+2. **Git**: https://git-scm.com/
+3. (Opsional) **Postman** atau extension **Thunder Client** di VS Code untuk mencoba API.
+4. (Opsional, saat mulai pakai AWS) **AWS CLI**: https://aws.amazon.com/cli/
    ```powershell
-   git switch -c namabranch
+   aws configure
+   ```
+   Isi *Access Key*, *Secret Key*, dan region `ap-southeast-1` (Singapore).
+
+> 💡 **Akun AWS tidak wajib** untuk development. Jika `DYNAMODB_TABLE` di `.env` kosong, backend otomatis memakai **database in-memory** (data hilang saat server di-restart).
+
+## 🚀 Cara Inisialisasi (Pertama Kali)
+
+Jalankan dari root repository:
+
+```powershell
+cd be
+npm install
+copy .env.example .env
+```
+
+- `npm install` mengunduh semua dependency di `package.json` ke folder `node_modules/`.
+- File `.env` berisi konfigurasi (port, CORS, AWS). Untuk development lokal, nilai default sudah cukup.
+
+> ⚠️ File `.env` **jangan pernah di-push** ke GitHub karena bisa berisi kredensial AWS. Sudah diatur di `.gitignore`.
+
+## ▶️ Cara Menjalankan
+
+### Mode Development (auto-restart saat file disimpan)
+
+```powershell
+npm run dev
+```
+
+### Mode Production
+
+```powershell
+npm start
+```
+
+Jika berhasil, terminal akan menampilkan:
+
+```
+Backend berjalan di http://localhost:3000
+Database: in-memory (data hilang saat server restart)
+```
+
+Cek di browser: http://localhost:3000/api/health. Hasilnya harus `{"status":"ok", ...}`.
+
+## 🔌 Daftar Endpoint
+
+| Method | Endpoint | Keterangan | Body |
+|---|---|---|---|
+| GET | `/api/health` | Cek status server | |
+| GET | `/api/items` | Ambil semua item | |
+| GET | `/api/items/:id` | Ambil satu item | |
+| POST | `/api/items` | Tambah item | `{ "name": "Contoh" }` |
+| DELETE | `/api/items/:id` | Hapus item | |
+
+Contoh tes cepat dengan PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:3000/api/items -Method Post -ContentType "application/json" -Body '{"name":"Item pertama"}'
+Invoke-RestMethod http://localhost:3000/api/items
+```
+
+> Endpoint `items` hanyalah **contoh**. Silakan ganti atau tambah sesuai fitur proyek.
+
+## 📜 Daftar Script
+
+| Command | Fungsi |
+|---|---|
+| `npm run dev` | Menjalankan server dengan nodemon (auto-restart) |
+| `npm start` | Menjalankan server dengan node biasa |
+
+## 🗂️ Struktur Folder
+
+```
+be/
+├── src/
+│   ├── routes/             # Definisi URL endpoint (health, items, ...)
+│   ├── controllers/        # Logika tiap endpoint (validasi, response)
+│   ├── services/db.js      # Akses database (DynamoDB / in-memory)
+│   ├── middleware/
+│   │   ├── auth.js         # Verifikasi token Cognito
+│   │   └── errorHandler.js # Penanganan error global
+│   ├── app.js              # Setup Express (CORS, JSON, routes)
+│   ├── server.js           # Entry point lokal / EC2 (app.listen)
+│   └── lambda.js           # Entry point AWS Lambda
+├── .env.example            # Contoh environment variable
+└── package.json
+```
+
+Alur request: **route → (middleware) → controller → service → database**.
+
+## 🧩 Panduan Menambah Fitur (contoh: fitur `users`)
+
+1. Buat `src/controllers/user.controller.js` berisi fungsi `list`, `create`, dll.
+2. Buat `src/routes/user.routes.js` yang menghubungkan URL ke controller.
+3. Daftarkan di `src/app.js`:
+   ```js
+   app.use('/api/users', require('./routes/user.routes'))
+   ```
+4. Kalau butuh akses database baru, tambahkan fungsinya di `src/services/` (bisa buat file baru, misal `user.service.js`).
+5. Kalau endpoint harus login dulu, pasang middleware `auth`:
+   ```js
+   const auth = require('../middleware/auth')
+   router.post('/', auth, controller.create) // req.user berisi data user dari Cognito
    ```
 
-3. **Push Hasil Pengerjaan ke Repository**
+## ☁️ Menghubungkan ke AWS
 
-   Setelah development fitur selesai, lakukan proses upload kode ke branch masing-masing. Jalankan command berikut **satu per satu**:
-
-   ```powershell
-   git add .
-   git commit -m "deskripsi perubahan"
-   git remote add origin <repository-url>
-   git push origin nama-branch
+### DynamoDB
+1. Buka AWS Console → DynamoDB → **Create table**.
+2. Nama tabel misal `Items`, *partition key* `id` (String).
+3. Isi `.env`:
    ```
+   AWS_REGION=ap-southeast-1
+   DYNAMODB_TABLE=Items
+   ```
+4. Pastikan kredensial AWS sudah diset (`aws configure`) atau, jika di EC2/Lambda, gunakan **IAM Role** dengan izin DynamoDB.
 
-   *Catatan:*
-   - Ganti `deskripsi perubahan` dengan keterangan singkat mengenai perubahan yang dilakukan.
-   - Ganti `nama-branch` dengan nama branch yang digunakan.
-   - `git remote add origin` hanya perlu dijalankan jika remote `origin` belum terdaftar pada repository lokal. Jika sudah terdaftar, langsung lanjutkan ke command berikutnya.
+### Cognito (Login)
+1. AWS Console → Cognito → buat **User Pool** + **App client**.
+2. Isi `COGNITO_USER_POOL_ID` dan `COGNITO_CLIENT_ID` di `.env`.
 
-4. **Pastikan Hasil Pengerjaan Berada di Branch yang Sesuai**
-   - Jangan melakukan push hasil development langsung ke branch `main` atau branch utama lainnya.
-   - Pastikan kode yang di-push sesuai dengan jobdesk dan fitur yang menjadi tanggung jawab masing-masing.
+### Deploy
+- **AWS Lambda + API Gateway**: zip folder `be` (termasuk `node_modules`), upload ke Lambda dengan handler `src/lambda.handler`, lalu buat HTTP API di API Gateway yang mengarah ke Lambda tersebut.
+- **EC2 / Elastic Beanstalk**: clone repo, `npm install --omit=dev`, buat `.env`, lalu jalankan `npm start` (disarankan memakai `pm2` agar tetap berjalan).
 
-5. **Jaga Konsistensi Repository**
-   - Gunakan format penamaan branch yang telah ditentukan.
-   - Hindari mencampurkan pengerjaan beberapa fitur yang berbeda dalam satu branch.
-   - Pastikan perubahan sudah di-commit sebelum melakukan push.
+Setelah deploy, tambahkan domain frontend (CloudFront / Amplify) ke `CORS_ORIGIN`.
 
-**Seluruh anggota diharapkan mengikuti panduan ini agar pengerjaan setiap fitur dapat dipantau, dikelola, dan diintegrasikan dengan lebih mudah.**
+## 🛠️ Troubleshooting
 
-## 🎯 Tujuan Repository
-
-- Mengembangkan dan mengarsipkan seluruh hasil pengerjaan tugas komputasi awan secara terstruktur.
-- Menjadi pusat penyimpanan source code dan dokumentasi pengembangan Web App berbasis Progressive Web App (PWA) dengan memanfaatkan layanan Amazon Web Services (AWS).
-- Mendokumentasikan proses pengembangan aplikasi, mulai dari perancangan, implementasi, hingga deployment.
-- Menyimpan file konfigurasi, dokumentasi teknis, laporan, serta file pendukung proyek dalam satu repository.
-- Memudahkan seluruh anggota kelompok dalam berkolaborasi, mengakses, dan meninjau hasil pengerjaan masing-masing.
-- Memastikan perkembangan proyek dapat dipantau dan ditelusuri berdasarkan tahapan pengerjaan tugas perkuliahan.
-
----
-
-**Repository ini dikelola bersama oleh anggota kelompok sebagai arsip pengembangan utama** Setiap anggota bertanggung jawab menjaga kerapian, kelengkapan, dan keterbaruan berkas yang diunggah.
+| Masalah | Solusi |
+|---|---|
+| `Cannot find module 'express'` | Belum `npm install` di folder `be` |
+| `EADDRINUSE: port 3000` | Port dipakai proses lain. Tutup terminal lain atau ubah `PORT` di `.env` |
+| Frontend kena error CORS | Tambahkan URL frontend ke `CORS_ORIGIN` di `.env`, lalu restart server |
+| Data hilang setelah restart | Normal untuk mode in-memory. Isi `DYNAMODB_TABLE` untuk data permanen |
+| `CredentialsProviderError` | Kredensial AWS belum diset. Jalankan `aws configure` |
