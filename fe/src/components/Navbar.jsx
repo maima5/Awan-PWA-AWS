@@ -1,21 +1,22 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
   Store, LayoutDashboard, Package, LayoutGrid, Truck, Users,
   Download, Upload, Wallet, History, Bell, Menu
 } from 'lucide-react'
 
+// Rute sama dengan branch fe-athaya (AppLayout) supaya menu tetap cocok setelah digabung
 const MENU = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/items', label: 'Barang', icon: Package },
-  { to: '/categories', label: 'Kategori', icon: LayoutGrid },
-  { to: '/suppliers', label: 'Pemasok', icon: Truck },
-  { to: '/customers', label: 'Pelanggan', icon: Users },
-  { to: '/stock-in', label: 'Barang Masuk', icon: Download },
-  { to: '/stock-out', label: 'Barang Keluar', icon: Upload },
-  { to: '/debts', label: 'Kasbon', icon: Wallet },
-  { to: '/supplier-history', label: 'Riwayat Pemasok', icon: History }
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/barang', label: 'Barang', icon: Package },
+  { to: '/kategori', label: 'Kategori', icon: LayoutGrid },
+  { to: '/pemasok', label: 'Pemasok', icon: Truck },
+  { to: '/pelanggan', label: 'Pelanggan', icon: Users },
+  { to: '/barang-masuk', label: 'Barang Masuk', icon: Download },
+  { to: '/barang-keluar', label: 'Barang Keluar', icon: Upload },
+  { to: '/kasbon', label: 'Kasbon', icon: Wallet }
 ]
+const RIWAYAT_PEMASOK = '/pemasok?riwayat=semua'
 
 /* Status buka/tutup menu di layar kecil */
 const NavContext = createContext({ open: false, setOpen: () => {} })
@@ -35,6 +36,9 @@ export const stockLabel = (p) => {
 
 export function Sidebar() {
   const { open, setOpen } = useContext(NavContext)
+  const { pathname, search } = useLocation()
+  // "Riwayat Pemasok" = halaman Pemasok + ?riwayat=semua; jangan sorot dua menu sekaligus
+  const riwayatActive = pathname === '/pemasok' && search.includes('riwayat=semua')
 
   useEffect(() => {
     if (!open) return
@@ -52,12 +56,20 @@ export function Sidebar() {
         </div>
         <nav className="menu" aria-label="Menu utama">
           <p className="menu-label">MENU</p>
-          {MENU.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end}>
+          {MENU.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) => (isActive && !(to === '/pemasok' && riwayatActive) ? 'active' : '')}
+            >
               <Icon size={15} />
               {label}
             </NavLink>
           ))}
+          <Link to={RIWAYAT_PEMASOK} className={riwayatActive ? 'active' : ''}>
+            <History size={15} />
+            Riwayat Pemasok
+          </Link>
         </nav>
         <div className="sidebar-user">
           <strong>Bu Santi</strong>

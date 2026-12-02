@@ -1,32 +1,44 @@
 import axios from 'axios'
 
 // Satu-satunya pintu ke backend. Jangan fetch dengan URL hardcode.
+// URL backend diambil dari fe/.env (VITE_API_URL), default ke backend lokal.
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '',
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000',
   timeout: 10000
 })
 
-// Ubah error axios jadi pesan yang menjelaskan penyebabnya.
-export function getErrorMessage(err, fallback = 'Permintaan gagal.') {
-  const res = err.response
-  if (!res) {
-    return 'Tidak ada respons dari server. Pastikan backend menyala dan CORS mengizinkan metode ini (DELETE/PUT).'
+// Semua response backend berbentuk { success, data, meta }.
+// Kalau bukan, biasanya VITE_API_URL salah dan request nyasar ke server Vite (balasannya index.html).
+api.interceptors.response.use((res) => {
+  if (res.data && typeof res.data === 'object' && 'success' in res.data) return res
+  const err = new Error('Respons bukan dari backend Warung Kita')
+  err.code = 'BAD_SHAPE'
+  err.config = res.config
+  return Promise.reject(err)
+})
+
+// { success, data, meta } -> { data, meta }
+export const unwrap = (res) => ({ data: res.data.data, meta: res.data.meta })
+
+// Ambil error dari format backend { success: false, error: { message, field } }.
+// Selalu mengembalikan { message, field } supaya form bisa menandai field yang salah.
+export function getApiError(err, fallback = 'Terjadi kesalahan, coba lagi.') {
+  const body = err?.response?.data
+  if (body?.error?.message) return { message: body.error.message, field: body.error.field ?? null }
+  if (err?.code === 'BAD_SHAPE') {
+    return {
+      message:
+        'Respons bukan dari backend Warung Kita. Pastikan VITE_API_URL di fe/.env mengarah ke server backend (mis. http://localhost:3000), lalu jalankan ulang npm run dev.',
+      field: null
+    }
   }
-  const msg = res.data?.message || res.data?.error
-  if (msg) return msg
-  const route = `${String(err.config?.method || '').toUpperCase()} ${err.config?.url || ''}`.trim()
-  if (res.status === 404 || res.status === 405) {
-    return `Backend belum punya route ini (${route}, kode ${res.status}).`
+  if (!err?.response) {
+    return { message: 'Tidak dapat terhubung ke server. Pastikan backend menyala dan VITE_API_URL benar.', field: null }
   }
-  return `${fallback} (kode ${res.status})`
+  return { message: `${fallback} (kode ${err.response.status})`, field: null }
 }
 
-// Terima array polos, { data: [...] }, atau { items: [...] }
-export const toList = (body) => {
-  const v = body?.data ?? body
-  if (Array.isArray(v)) return v
-  if (Array.isArray(v?.items)) return v.items
-  return []
-}
+// Versi singkat: hanya pesan error (string)
+export const getErrorMessage = (err, fallback) => getApiError(err, fallback).message
 
 export default api

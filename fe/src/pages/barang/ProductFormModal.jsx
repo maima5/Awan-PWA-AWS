@@ -1,32 +1,40 @@
 import { useState } from 'react'
-import api, { getErrorMessage } from '../services/api.js'
-import Modal from './Modal.jsx'
+import Modal from '../../components/Modal.jsx'
+import { createProduct, updateProduct, getApiError } from '../../services/productService.js'
 
-// item = null -> mode tambah; item = {...} -> mode ubah
-export default function ItemFormModal({ item, categories, onClose, onSaved }) {
-  const editing = Boolean(item)
+const FIELDS = ['name', 'category_id', 'unit', 'price', 'stock', 'min_stock']
+
+// product = null -> mode tambah; product = {...} -> mode ubah
+export default function ProductFormModal({ product, categories, onClose, onSaved }) {
+  const editing = Boolean(product)
   const [form, setForm] = useState({
-    name: item?.name ?? '',
-    category_id: String(item?.category_id ?? categories[0]?.id ?? ''),
-    unit: item?.unit ?? '',
-    price: item ? String(item.price) : '',
-    stock: item ? String(item.stock) : '',
-    min_stock: item ? String(item.min_stock) : ''
+    name: product?.name ?? '',
+    category_id: String(product?.category_id ?? categories[0]?.id ?? ''),
+    unit: product?.unit ?? '',
+    price: product ? String(product.price) : '',
+    stock: product ? String(product.stock) : '',
+    min_stock: product ? String(product.min_stock) : ''
   })
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [serverError, setServerError] = useState('')
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const set = (k) => (e) => {
+    setForm((f) => ({ ...f, [k]: e.target.value }))
+    if (errors[k]) setErrors((x) => ({ ...x, [k]: undefined }))
+  }
 
+  // Validasi ringan di browser. Aturan lengkap tetap dicek backend.
   function validate() {
     const e = {}
     if (!form.name.trim()) e.name = 'Nama barang wajib diisi.'
     if (!form.category_id) e.category_id = 'Pilih kategori.'
     if (!form.unit.trim()) e.unit = 'Satuan wajib diisi.'
-    for (const [k, label] of [['price', 'Harga'], ['stock', 'Stok'], ['min_stock', 'Stok minimum']]) {
-      const n = Number(form[k] === '' ? 0 : form[k])
-      if (!Number.isFinite(n) || n < 0) e[k] = `${label} harus angka 0 atau lebih.`
+    const rules = [['price', 'Harga', 1], ['min_stock', 'Stok minimum', 0]]
+    if (!editing) rules.push(['stock', 'Stok', 0])
+    for (const [k, label, min] of rules) {
+      const n = Number(form[k])
+      if (form[k] === '' || !Number.isInteger(n) || n < min) e[k] = `${label} harus bilangan bulat minimal ${min}.`
     }
     return e
   }
@@ -37,25 +45,27 @@ export default function ItemFormModal({ item, categories, onClose, onSaved }) {
     setErrors(e)
     if (Object.keys(e).length) return
 
-    // pertahankan tipe asli id kategori (angka / string)
-    const cat = categories.find((c) => String(c.id) === form.category_id)
     const payload = {
       name: form.name.trim(),
-      category_id: cat ? cat.id : form.category_id,
+      category_id: Number(form.category_id),
       unit: form.unit.trim(),
-      price: Number(form.price || 0),
-      stock: Number(form.stock || 0),
-      min_stock: Number(form.min_stock || 0)
+      price: Number(form.price),
+      min_stock: Number(form.min_stock),
+      // Stok hanya dikirim saat tambah. Saat edit, stok berubah lewat Barang Masuk / Keluar.
+      ...(editing ? {} : { stock: Number(form.stock) })
     }
 
     setSaving(true)
     setServerError('')
     try {
-      if (editing) await api.put(`/api/products/${item.id}`, payload)
-      else await api.post('/api/products', payload)
-      onSaved()
+      if (editing) await updateProduct(product.id, payload)
+      else await createProduct(payload)
+      onSaved(editing ? `Barang ${payload.name} diperbarui.` : `Barang ${payload.name} ditambahkan.`)
     } catch (err) {
-      setServerError(getErrorMessage(err, 'Barang belum bisa disimpan.'))
+      const apiErr = getApiError(err, 'Barang belum bisa disimpan.')
+      // Tampilkan di bawah field yang salah kalau backend menyebutkan field-nya
+      if (FIELDS.includes(apiErr.field)) setErrors({ [apiErr.field]: apiErr.message })
+      else setServerError(apiErr.message)
     } finally {
       setSaving(false)
     }
@@ -91,18 +101,29 @@ export default function ItemFormModal({ item, categories, onClose, onSaved }) {
         </div>
 
         <div className="field">
-          <label htmlFor="f-price">Harga</label>
+          <label htmlFor="f-price">Harga Jual</label>
           <div className="input-prefix">
             <span>Rp</span>
-            <input id="f-price" type="number" min="0" inputMode="numeric" placeholder="0" value={form.price} onChange={set('price')} aria-invalid={!!errors.price} />
+            <input id="f-price" type="number" min="1" inputMode="numeric" placeholder="0" value={form.price} onChange={set('price')} aria-invalid={!!errors.price} />
           </div>
           {err('price')}
         </div>
 
         <div className="field-row">
           <div className="field">
-            <label htmlFor="f-stock">Stok</label>
-            <input id="f-stock" type="number" min="0" inputMode="numeric" placeholder="0" value={form.stock} onChange={set('stock')} aria-invalid={!!errors.stock} />
+            <label htmlFor="f-stock">{editing ? 'Stok Saat Ini' : 'Stok Awal'}</label>
+            <input
+              id="f-stock"
+              type="number"
+              min="0"
+              inputMode="numeric"
+              placeholder="0"
+              value={form.stock}
+              onChange={set('stock')}
+              disabled={editing}
+              aria-invalid={!!errors.stock}
+            />
+            {editing && <span className="field-hint">Ubah stok lewat Barang Masuk / Barang Keluar.</span>}
             {err('stock')}
           </div>
           <div className="field">

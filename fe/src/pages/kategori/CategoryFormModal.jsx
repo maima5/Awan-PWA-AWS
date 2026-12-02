@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import api, { getErrorMessage } from '../services/api.js'
-import Modal from './Modal.jsx'
+import Modal from '../../components/Modal.jsx'
+import { createCategory, updateCategory, getErrorMessage } from '../../services/categoryService.js'
 
 // category = null -> tambah; category = {...} -> ubah
 export default function CategoryFormModal({ category, existingNames, onClose, onSaved }) {
@@ -21,8 +21,8 @@ export default function CategoryFormModal({ category, existingNames, onClose, on
     setSaving(true)
     setError('')
     try {
-      if (editing) await api.put(`/api/categories/${encodeURIComponent(category.id)}`, { name: value })
-      else await api.post('/api/categories', { name: value })
+      if (editing) await updateCategory(category.id, { name: value })
+      else await createCategory({ name: value })
       onSaved(editing ? `Kategori ${value} diperbarui.` : `Kategori ${value} ditambahkan.`)
     } catch (err) {
       setError(getErrorMessage(err, 'Kategori belum bisa disimpan.'))
@@ -41,7 +41,7 @@ export default function CategoryFormModal({ category, existingNames, onClose, on
             autoFocus
             placeholder="Contoh: Makanan"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); setError('') }}
             aria-invalid={!!error}
           />
           {error && <span className="field-error" role="alert">{error}</span>}
