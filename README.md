@@ -53,7 +53,6 @@ Agar repository tetap rapi, terstruktur, dan memudahkan proses integrasi kode, s
    ```powershell
    git add .
    git commit -m "deskripsi perubahan"
-   git remote add origin <repository-url>
    git push origin nama-branch
    ```
 
