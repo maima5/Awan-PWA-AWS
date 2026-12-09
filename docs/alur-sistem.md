@@ -385,7 +385,20 @@ sequenceDiagram
 - Error ditampilkan per field memakai `error.field` dari backend.
 - **PWA**: `vite-plugin-pwa` membuat manifest dan service worker (`registerType: autoUpdate`). GET `/api/*` memakai **NetworkFirst**: coba jaringan dulu, dan jika offline atau lewat 5 detik, pakai cache (maks. 50 entri, 24 jam).
 - `OfflineBanner.jsx` muncul saat `navigator.onLine = false`.
-- Routing memakai `BrowserRouter`. Karena itu hosting butuh *fallback* ke `index.html` (`fe/staticwebapp.config.json` untuk Azure, `fe/vercel.json` untuk Vercel).
+- Routing memakai `BrowserRouter`. Karena itu hosting butuh *fallback* ke `index.html`. Di Azure App Service ini diatur oleh startup command `pm2 serve /home/site/wwwroot --no-daemon --spa`; di Vercel oleh `fe/vercel.json`.
+
+### Deployment Azure
+
+| Komponen | Resource | URL |
+|---|---|---|
+| Resource group | `WARUNG-KITA_group` | |
+| App Service Plan | `warung-kita-plan` (Linux, **F1 Free**, Indonesia Central) | |
+| Backend | Web App `warung-kita-be` (Node 24 LTS, `npm start`) | https://warung-kita-be.azurewebsites.net |
+| Frontend | Web App `warung-kita-fe` (Node 24 LTS, `pm2 serve … --spa`) | https://warung-kita-fe.azurewebsites.net |
+
+Environment variable backend: `CORS_ORIGIN`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`.
+Frontend membaca URL backend dari `fe/.env.production` saat build.
+Static Web Apps tidak dipakai karena tidak tersedia di region yang diizinkan langganan Azure for Students kampus.
 
 ---
 
