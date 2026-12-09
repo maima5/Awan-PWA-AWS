@@ -177,3 +177,35 @@ exports.pay = (req, res) => {
     customer_unpaid_total: unpaidTotal(debt.customer_id)
   })
 }
+
+// DELETE /api/debts/:id
+// Membatalkan nota kasbon: catatan Barang Keluar miliknya ikut dihapus dan
+// stok tiap barang dikembalikan (barang yang sudah dihapus dilewati).
+exports.remove = (req, res) => {
+  const debt = findById(db.debts, req.params.id, 'Kasbon')
+  const view = debtView(debt)
+
+  const outs = db.stock_outs.filter((o) => o.debt_id === debt.id)
+  const products = []
+  for (const out of outs) {
+    const product = db.products.find((p) => p.id === out.product_id)
+    if (product) {
+      product.stock += out.quantity
+      if (!products.includes(product)) products.push(product)
+    }
+    db.stock_outs.splice(db.stock_outs.indexOf(out), 1)
+  }
+  db.debts.splice(db.debts.indexOf(debt), 1)
+
+  ok(res, {
+    ...view,
+    customer_unpaid_total: unpaidTotal(debt.customer_id),
+    products: products.map((p) => ({
+      id: p.id,
+      name: p.name,
+      unit: p.unit,
+      current_stock: p.stock,
+      is_low_stock: isLowStock(p)
+    }))
+  })
+}

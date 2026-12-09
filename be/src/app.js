@@ -25,6 +25,15 @@ app.use('/api', (req, res, next) => {
 })
 app.use('/api', apiRoutes)
 
+// Halaman root: info singkat + dipakai health check load balancer (default-nya cek "/")
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    data: { name: 'Warung Kita API', status: 'ok', health: '/api/health' },
+    meta: null
+  })
+})
+
 app.use((req, res) => fail(res, 404, 'Endpoint tidak ditemukan'))
 app.use(errorHandler)
 

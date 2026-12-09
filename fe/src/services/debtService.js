@@ -19,7 +19,7 @@ export const createDebt = (body) => api.post('/api/debts', body).then(unwrap)
 // Respons: nota + customer_unpaid_total
 export const payDebt = (id) => api.patch(`/api/debts/${id}/pay`).then(unwrap)
 
-// CATATAN: belum ada di controller backend yang ada; mengikuti pola REST (DELETE /api/debts/:id)
+// Hapus kasbon -> stok tiap barang dikembalikan + catatan Barang Keluar terkait ikut dihapus.
 export const deleteDebt = (id) => api.delete(`/api/debts/${id}`).then(unwrap)
 
 export const getCustomers = (params) => api.get('/api/customers', { params }).then(unwrap)

@@ -50,5 +50,6 @@ router.post('/stock-outs', stockOut.create)
 router.get('/debts', debt.list)
 router.post('/debts', debt.create)
 router.patch('/debts/:id/pay', debt.pay)
+router.delete('/debts/:id', debt.remove) // stok dikembalikan, Barang Keluar terkait ikut dihapus
 
 module.exports = router

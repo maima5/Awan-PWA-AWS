@@ -431,6 +431,18 @@ describe('Kasbon (F7, F8, F10)', () => {
     assert.equal((await call('PATCH', '/debts/99/pay')).status, 404)
   })
 
+  test('hapus kasbon -> stok kembali & barang keluar terkait ikut terhapus', async () => {
+    const made = await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 3, quantity: 2 }] })
+    const id = made.body.data.id
+    const stockAfterDebt = product(3).stock
+    const res = await call('DELETE', `/debts/${id}`)
+    assert.equal(res.status, 200)
+    assert.equal(product(3).stock, stockAfterDebt + 2)
+    assert.equal(db.debts.some((d) => d.id === id), false)
+    assert.equal(db.stock_outs.some((o) => o.debt_id === id), false)
+    assert.equal((await call('DELETE', `/debts/${id}`)).status, 404)
+  })
+
   test('daftar kasbon per pelanggan (hanya unpaid)', async () => {
     const yuni = await call('GET', '/customers/5/debts')
     assert.equal(yuni.body.data.total_unpaid, 176000)
