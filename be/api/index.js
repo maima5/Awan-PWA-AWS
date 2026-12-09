@@ -1,2 +1,2 @@
-// Entry point untuk Vercel (serverless function). Memakai Express app yang sama dengan server.js & lambda.js.
+// Entry point untuk Vercel (serverless function), opsional. Deploy utama: Azure App Service (src/server.js).
 module.exports = require('../src/app')

@@ -1,5 +1,5 @@
-// Express app (tanpa app.listen) supaya bisa dipakai di server lokal/EC2 (server.js)
-// maupun di AWS Lambda (lambda.js).
+// Express app (tanpa app.listen) supaya bisa dipakai di server lokal / Azure App Service (server.js)
+// maupun di test (test/api.test.js).
 require('dotenv').config({ quiet: true })
 const express = require('express')
 const cors = require('cors')
@@ -25,7 +25,7 @@ app.use('/api', (req, res, next) => {
 })
 app.use('/api', apiRoutes)
 
-// Halaman root: info singkat + dipakai health check load balancer (default-nya cek "/")
+// Halaman root: info singkat (Health check Azure App Service bisa diarahkan ke /api/health)
 app.get('/', (req, res) => {
   res.json({
     success: true,

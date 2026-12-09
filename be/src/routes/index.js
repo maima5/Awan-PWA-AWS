@@ -46,6 +46,8 @@ router.delete('/stock-entries/:id', stockEntry.remove) // ?force=true jika stok 
 
 router.get('/stock-outs', stockOut.list)
 router.post('/stock-outs', stockOut.create)
+router.put('/stock-outs/:id', stockOut.update) // baris kasbon ditolak (ubah lewat menu Kasbon)
+router.delete('/stock-outs/:id', stockOut.remove) // stok dikembalikan; baris kasbon ditolak
 
 router.get('/debts', debt.list)
 router.post('/debts', debt.create)

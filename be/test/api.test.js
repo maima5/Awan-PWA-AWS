@@ -401,6 +401,69 @@ describe('Barang keluar (F6)', () => {
   })
 })
 
+describe('Edit & hapus barang keluar', () => {
+  const addOut = (body) => call('POST', '/stock-outs', { product_id: 1, quantity: 4, reason: 'sold', ...body })
+
+  test('edit jumlah & alasan barang yang sama -> stok disesuaikan', async () => {
+    const { body } = await addOut() // stok 24 -> 20
+    const res = await call('PUT', `/stock-outs/${body.data.id}`, { product_id: 1, quantity: 10, reason: 'expired' })
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.current_stock, 14)
+    assert.equal(res.body.data.reason_label, 'Kedaluwarsa')
+    assert.equal(product(1).stock, 14)
+  })
+
+  test('edit pindah barang -> stok lama kembali, stok baru berkurang', async () => {
+    const { body } = await addOut() // produk 1: 24 -> 20
+    const stock3 = product(3).stock
+    const res = await call('PUT', `/stock-outs/${body.data.id}`, { product_id: 3, quantity: 2, reason: 'damaged', date: daysAgo(1) })
+    assert.equal(res.status, 200)
+    assert.equal(product(1).stock, 24)
+    assert.equal(product(3).stock, stock3 - 2)
+    assert.equal(res.body.data.date, daysAgo(1))
+  })
+
+  test('edit melebihi stok tersedia -> 409, data tidak berubah', async () => {
+    const { body } = await addOut() // 24 -> 20, tersedia untuk catatan ini = 24
+    assert.equal((await call('PUT', `/stock-outs/${body.data.id}`, { product_id: 1, quantity: 24, reason: 'sold' })).status, 200)
+    const res = await call('PUT', `/stock-outs/${body.data.id}`, { product_id: 1, quantity: 25, reason: 'sold' })
+    assert.equal(res.status, 409)
+    assert.equal(product(1).stock, 0)
+    assert.equal(db.stock_outs[0].quantity, 24)
+  })
+
+  test('hapus -> stok dikembalikan', async () => {
+    const { body } = await addOut()
+    const res = await call('DELETE', `/stock-outs/${body.data.id}`)
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.current_stock, 24)
+    assert.equal(db.stock_outs.length, 0)
+  })
+
+  test('baris kasbon tidak bisa diedit/dihapus dari barang keluar', async () => {
+    await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 4, quantity: 1 }] })
+    const out = db.stock_outs.find((o) => o.debt_id !== null)
+    const put = await call('PUT', `/stock-outs/${out.id}`, { product_id: 4, quantity: 1, reason: 'sold' })
+    const del = await call('DELETE', `/stock-outs/${out.id}`)
+    assert.equal(put.status, 409)
+    assert.equal(put.body.error.code, 'DEBT_LINKED')
+    assert.equal(del.status, 409)
+    assert.equal(db.stock_outs.length, 1)
+  })
+
+  test('validasi input & id tidak ada', async () => {
+    const { body } = await addOut()
+    const id = body.data.id
+    assert.equal((await call('PUT', `/stock-outs/${id}`, { product_id: 1, quantity: 0, reason: 'sold' })).status, 400)
+    assert.equal((await call('PUT', `/stock-outs/${id}`, { product_id: 1, quantity: 1, reason: 'debt' })).status, 400)
+    assert.equal((await call('PUT', `/stock-outs/${id}`, { product_id: 99, quantity: 1, reason: 'sold' })).status, 404)
+    assert.equal((await call('PUT', `/stock-outs/${id}`, { product_id: 1, quantity: 1, reason: 'sold', date: daysAgo(-1) })).status, 400)
+    assert.equal((await call('PUT', '/stock-outs/99', { product_id: 1, quantity: 1, reason: 'sold' })).status, 404)
+    assert.equal((await call('DELETE', '/stock-outs/99')).status, 404)
+    assert.equal(product(1).stock, 20)
+  })
+})
+
 describe('Kasbon (F7, F8, F10)', () => {
   test('due_date tidak boleh sebelum date', async () => {
     const res = await call('POST', '/debts', { customer_id: 1, items: [{ product_id: 3, quantity: 1 }], date: daysAgo(10), due_date: daysAgo(11) })

@@ -1,4 +1,5 @@
-// Entry point untuk menjalankan backend di lokal atau di EC2 / Elastic Beanstalk
+// Entry point untuk menjalankan backend di lokal atau di Azure App Service (npm start).
+// Azure App Service mengisi PORT sendiri; di lokal default 3000.
 const app = require('./app')
 const { today } = require('./utils/date')
 

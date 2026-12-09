@@ -9,8 +9,6 @@ export const getStockOuts = (params) => api.get('/api/stock-outs', { params }).t
 export const createStockOut = (body) => api.post('/api/stock-outs', body).then(unwrap)
 
 // Ubah / hapus catatan (baris Kasbon tidak boleh diubah di sini, hanya lewat menu Kasbon).
-// CATATAN: controller backend yang ada baru punya list & create; kedua endpoint ini
-// mengikuti pola Barang Masuk (PUT/DELETE /api/stock-outs/:id).
 export const updateStockOut = (id, body) => api.put(`/api/stock-outs/${id}`, body).then(unwrap)
 export const deleteStockOut = (id) => api.delete(`/api/stock-outs/${id}`).then(unwrap)
 
