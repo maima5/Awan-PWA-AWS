@@ -451,6 +451,26 @@ describe('Edit & hapus barang keluar', () => {
     assert.equal(db.stock_outs.length, 1)
   })
 
+  test('barang sudah dihapus -> catatan tetap bisa dihapus / dipindah ke barang lain', async () => {
+    const cat = await call('POST', '/products', { name: 'Tes Hapus', category_id: 1, unit: 'Pcs', price: 1000, min_stock: 0 })
+    const pid = cat.body.data.id
+    await call('POST', '/stock-entries', { product_id: pid, supplier_id: 1, quantity: 5, buy_price: 500 })
+    const a = (await addOut({ product_id: pid, quantity: 1 })).body.data.id
+    const b = (await addOut({ product_id: pid, quantity: 1 })).body.data.id
+    db.stock_entries = db.stock_entries.filter((e) => e.product_id !== pid) // supaya barang boleh dihapus
+    assert.equal((await call('DELETE', `/products/${pid}`)).status, 200)
+
+    const del = await call('DELETE', `/stock-outs/${a}`)
+    assert.equal(del.status, 200)
+    assert.equal(del.body.data.product_name, 'Tes Hapus')
+    assert.equal(del.body.data.current_stock, null)
+
+    const put = await call('PUT', `/stock-outs/${b}`, { product_id: 1, quantity: 2, reason: 'sold' })
+    assert.equal(put.status, 200)
+    assert.equal(put.body.data.product_name, 'Beras Ramos 5 kg')
+    assert.equal(product(1).stock, 22)
+  })
+
   test('validasi input & id tidak ada', async () => {
     const { body } = await addOut()
     const id = body.data.id

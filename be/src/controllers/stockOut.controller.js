@@ -88,7 +88,8 @@ exports.update = (req, res) => {
   const quantity = requireInt(body.quantity, 1, 'quantity', 'Jumlah')
   const reason = requireReason(body.reason)
   const date = isBlank(body.date) ? record.date : requireDate(body.date) // kosong = tanggal lama
-  const oldProduct = findById(db.products, record.product_id, 'Barang', 'product_id')
+  // Barang lama bisa sudah dihapus (product_id null) -> tidak ada stok yang dikembalikan
+  const oldProduct = db.products.find((p) => p.id === record.product_id) || null
 
   // Stok yang tersedia untuk catatan ini = stok sekarang + jumlah lama (jika barangnya sama)
   const available = newProduct.stock + (oldProduct === newProduct ? record.quantity : 0)
@@ -97,9 +98,10 @@ exports.update = (req, res) => {
   }
 
   // Semua lolos: ubah data sekaligus
-  oldProduct.stock += record.quantity
+  if (oldProduct) oldProduct.stock += record.quantity
   newProduct.stock -= quantity
   Object.assign(record, { product_id: newProduct.id, quantity, reason, date })
+  delete record.product_name // nama salinan hanya untuk barang yang sudah dihapus
 
   ok(res, {
     ...stockOutView(record),
@@ -109,13 +111,18 @@ exports.update = (req, res) => {
 }
 
 // DELETE /api/stock-outs/:id -> stok barang dikembalikan sejumlah catatan
+// (barang yang sudah dihapus dilewati: catatannya saja yang dihapus)
 exports.remove = (req, res) => {
   const record = requireManualRecord(req.params.id)
-  const product = findById(db.products, record.product_id, 'Barang', 'product_id')
+  const product = db.products.find((p) => p.id === record.product_id) || null
 
   const view = stockOutView(record)
-  product.stock += record.quantity
+  if (product) product.stock += record.quantity
   db.stock_outs.splice(db.stock_outs.indexOf(record), 1)
 
-  ok(res, { ...view, current_stock: product.stock, is_low_stock: isLowStock(product) })
+  ok(res, {
+    ...view,
+    current_stock: product ? product.stock : null,
+    is_low_stock: product ? isLowStock(product) : false
+  })
 }
